@@ -29,3 +29,4 @@ swarm.key
 *.out
 .DS_Store
 Thumbs.db
+/furwolf
