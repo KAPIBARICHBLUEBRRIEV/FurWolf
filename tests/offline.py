@@ -51,6 +51,8 @@ def check(binary):
             ([binary, "capture", "https://example.invalid/story", "sample"], 0),
             ([binary, "history", "https://example.invalid/story"], 0),
             ([binary, "at", "https://example.invalid/story", "9999-12-31"], 0),
+            ([binary, "reindex"], 0),
+            ([binary, "search", "Fur*"], 0),
             ([binary], 2),
         ]
         for command, expected in cases:
@@ -61,7 +63,7 @@ def check(binary):
             if command[1:2] == ["capture"]:
                 capture_id = result.stdout.decode().strip()
                 cases.append(([binary, "read", capture_id], 0))
-            if len(command) > 1 and command[1] in ("history", "at") and json.loads(result.stdout)[0]["id"] != capture_id:
+            if len(command) > 1 and command[1] in ("history", "at", "search") and json.loads(result.stdout)[0]["id"] != capture_id:
                 raise RuntimeError("unexpected snapshot")
             if len(command) > 1 and command[1] in ("get", "read") and result.stdout != sample:
                 raise RuntimeError("stored bytes differ")

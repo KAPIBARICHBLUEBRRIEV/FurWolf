@@ -1,0 +1,12 @@
+[
+  {"text":"карта", "sources":["site/b","site/a"]},
+  {"text":"КАРТА", "sources":["site/b","site/a"]},
+  {"text":"карты", "sources":[]},
+  {"text":"карт*", "sources":["site/b","site/a"]},
+  {"text":"схема", "sources":["site/a"]},
+  {"text":"старинная карта", "sources":["site/b","site/a"]},
+  {"text":"старинная города", "sources":[]},
+  {"text":"карта OR схема", "sources":[]},
+  {"text":"OLD map", "sources":["site/en"]},
+  {"text":"old ma*", "sources":["site/en"]}
+]

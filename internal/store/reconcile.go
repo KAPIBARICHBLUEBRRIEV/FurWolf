@@ -46,9 +46,9 @@ func pending(root string) ([]string, error) {
 	return paths, nil
 }
 
-// RU: recoverPending запускает сверку при незавершённом импорте или утрате базы.
-// EN: recoverPending scans when staging files remain or the database is missing.
-func recoverPending(root string) error {
+// RU: RecoverPending запускает сверку при незавершённом импорте или утрате базы.
+// EN: RecoverPending scans when staging files remain or the database is missing.
+func RecoverPending(root string) error {
 	paths, err := pending(root)
 	if err != nil {
 		return err
@@ -156,7 +156,7 @@ func scanObjects(root string, tx *sql.Tx, report *Report) error {
 			return err
 		}
 		file, err := checkedFile(path, id, info.Size())
-		if errors.Is(err, errIntegrity) {
+		if errors.Is(err, ErrIntegrity) {
 			report.Damaged++
 			return nil
 		}

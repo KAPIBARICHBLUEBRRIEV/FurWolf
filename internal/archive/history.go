@@ -11,9 +11,9 @@ import (
 
 const fields = "SELECT id,source,captured_at,object_hash,size,collection,observer_key,rights,schema_version FROM captures "
 
-// RU: decode сверяет ID описания до показа или извлечения содержимого.
-// EN: decode verifies the metadata ID before display or retrieval.
-func decode(row interface{ Scan(...any) error }) (Capture, error) {
+// RU: Decode сверяет ID описания до показа или извлечения содержимого.
+// EN: Decode verifies the metadata ID before display or retrieval.
+func Decode(row interface{ Scan(...any) error }) (Capture, error) {
 	var c Capture
 	err := row.Scan(&c.ID, &c.Source, &c.Time, &c.Hash, &c.Size, &c.Collection, &c.Observer, &c.Rights, &c.Version)
 	if err != nil {
@@ -29,9 +29,9 @@ func decode(row interface{ Scan(...any) error }) (Capture, error) {
 	return c, nil
 }
 
-// RU: cutoff трактует календарную дату как конец суток UTC, а RFC3339 как точный момент.
-// EN: cutoff interprets a date as the end of a UTC day and RFC3339 as an exact instant.
-func cutoff(value string) (string, error) {
+// RU: Cutoff трактует календарную дату как конец суток UTC, а RFC3339 как точный момент.
+// EN: Cutoff interprets a date as the end of a UTC day and RFC3339 as an exact instant.
+func Cutoff(value string) (string, error) {
 	t, err := time.Parse(time.DateOnly, value)
 	if err == nil {
 		t = t.Add(24*time.Hour - time.Nanosecond)
@@ -53,7 +53,7 @@ func History(root, source, when string) ([]Capture, error) {
 	query := fields + "WHERE source=?"
 	args := []any{source}
 	if when != "" {
-		limit, err := cutoff(when)
+		limit, err := Cutoff(when)
 		if err != nil {
 			return nil, err
 		}
@@ -72,7 +72,7 @@ func History(root, source, when string) ([]Capture, error) {
 	defer rows.Close()
 	result := []Capture{}
 	for rows.Next() {
-		c, err := decode(rows)
+		c, err := Decode(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +89,7 @@ func Read(root, id string) (*os.File, error) {
 		return nil, err
 	}
 	defer db.Close()
-	c, err := decode(db.QueryRow(fields+"WHERE id=?", id))
+	c, err := Decode(db.QueryRow(fields+"WHERE id=?", id))
 	if err != nil {
 		return nil, err
 	}

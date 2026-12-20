@@ -13,7 +13,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR]\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR]\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -104,6 +104,13 @@ func TestArchiveCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	history := invoke("history", "A")
+	var found, searchErr bytes.Buffer
+	if run([]string{"search", "--dir", dir, "--source", "A", "старая вер*"}, &found, &searchErr) != 0 || !strings.Contains(found.String(), id) || !strings.Contains(found.String(), `"available":true`) {
+		t.Fatalf("search: %s %s", found.String(), searchErr.String())
+	}
+	if report := invoke("reindex"); !strings.Contains(report, `"indexed":1`) {
+		t.Fatalf("index: %s", report)
+	}
 	if len(id) != 64 || !strings.Contains(history, id) || invoke("at", "A", "9999-12-31") != history || invoke("read", id) != "старая версия" {
 		t.Fatalf("unexpected revision %s: %s", id, history)
 	}

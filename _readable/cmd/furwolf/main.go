@@ -2,14 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
-	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/archive"
 	"io"
 	"os"
 	"time"
 
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/config"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/archive"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/search"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/store"
 )
 
@@ -20,6 +22,24 @@ const version = "0.1.0-dev"
 // EN: run handles version independently of the profile. Profile or diagnostic failures return 1,
 // while invalid command syntax returns 2.
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "search" {
+		return runSearch(args[1:], stdout, stderr)
+	}
+	if (len(args) == 1 || len(args) == 2 && args[1] != "") && args[0] == "reindex" {
+		root := ".furwolf"
+		if len(args) == 2 {
+			root = args[1]
+		}
+		report, err := search.Update(root, true)
+		if err == nil {
+			err = json.NewEncoder(stdout).Encode(report)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(stdout, "furwolf", version)
 		return 0
@@ -96,7 +116,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR]")
 	return 2
 }
 
@@ -172,4 +192,37 @@ func archiveCommand(root string, args []string, out io.Writer) error {
 		}
 		return json.NewEncoder(out).Encode(records)
 	}
+}
+
+// RU: runSearch разбирает фильтры до фразы и выводит найденные снимки в JSON.
+// EN: runSearch parses filters before the phrase and emits matching records as JSON.
+func runSearch(args []string, out, diag io.Writer) int {
+	flags := flag.NewFlagSet("search", flag.ContinueOnError)
+	flags.SetOutput(diag)
+	root := flags.String("dir", ".furwolf", "archive directory")
+	var f search.Filter
+	flags.StringVar(&f.Source, "source", "", "exact source label")
+	flags.StringVar(&f.Hash, "hash", "", "object SHA-256")
+	flags.StringVar(&f.From, "from", "", "start date or RFC3339 timestamp")
+	flags.StringVar(&f.To, "to", "", "end date or RFC3339 timestamp")
+	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() > 1 || *root == "" || (flags.NArg() == 1 && flags.Arg(0) == "") {
+		fmt.Fprintln(diag, "Usage: furwolf search [OPTIONS] [TEXT]")
+		return 2
+	}
+	f.Text = flags.Arg(0)
+	results, err := search.Find(*root, f)
+	if err == nil {
+		err = json.NewEncoder(out).Encode(results)
+	}
+	if err != nil {
+		fmt.Fprintln(diag, "furwolf:", err)
+		return 1
+	}
+	return 0
 }

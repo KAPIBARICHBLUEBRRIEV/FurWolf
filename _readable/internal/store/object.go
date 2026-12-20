@@ -24,7 +24,7 @@ func put(root string, src io.Reader, copyData func(io.Writer, io.Reader) (int64,
 	if err := os.MkdirAll(staging, 0700); err != nil {
 		return "", err
 	}
-	if err := recoverPending(root); err != nil {
+	if err := RecoverPending(root); err != nil {
 		return "", err
 	}
 	db, err := catalog.OpenObjects(root, true)
@@ -82,7 +82,7 @@ func put(root string, src io.Reader, copyData func(io.Writer, io.Reader) (int64,
 		}
 		existing, err := checkedFile(path, id, size)
 		switch {
-		case errors.Is(err, errIntegrity):
+		case errors.Is(err, ErrIntegrity):
 			if err = replaceDamaged(root, path, tmp.Name(), id, size); err != nil {
 				return "", err
 			}
@@ -113,7 +113,7 @@ func checkedFile(path, id string, size int64) (*os.File, error) {
 	h := sha256.New()
 	n, err := io.Copy(h, file)
 	if err == nil && (n != size || fmt.Sprintf("%x", h.Sum(nil)) != id) {
-		err = fmt.Errorf("%w: %s", errIntegrity, id)
+		err = fmt.Errorf("%w: %s", ErrIntegrity, id)
 	}
 	if err == nil {
 		_, err = file.Seek(0, io.SeekStart)
@@ -131,7 +131,7 @@ func Open(root, id string) (*os.File, error) {
 	if !objectName.MatchString(id) {
 		return nil, errors.New("expected lowercase SHA-256")
 	}
-	if err := recoverPending(root); err != nil {
+	if err := RecoverPending(root); err != nil {
 		return nil, err
 	}
 	db, err := catalog.OpenObjects(root, false)
@@ -143,10 +143,19 @@ func Open(root, id string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	return OpenVerified(root, id, size)
+}
+
+// RU: OpenVerified проверяет файл по данным открытой транзакции без второго соединения с SQLite.
+// EN: OpenVerified uses metadata from an active transaction without a second SQLite connection.
+func OpenVerified(root, id string, size int64) (*os.File, error) {
+	if !objectName.MatchString(id) {
+		return nil, errors.New("expected lowercase SHA-256")
+	}
 	return checkedFile(filepath.Join(root, "objects", id[:2], id), id, size)
 }
 
-var errIntegrity = errors.New("integrity check failed")
+var ErrIntegrity = errors.New("integrity check failed")
 
 // RU: replaceDamaged сохраняет повреждённые байты в карантине перед заменой.
 // EN: replaceDamaged preserves damaged bytes in quarantine before replacement.
