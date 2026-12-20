@@ -44,6 +44,7 @@ def check(binary):
             ([binary, "profile"], 0),
             ([binary, "profile", "bad.toml"], 1),
             ([binary, "put", "sample"], 0),
+            ([binary, "reconcile"], 0),
             ([binary, "verify", digest], 0),
             ([binary, "get", digest], 0),
             ([binary], 2),

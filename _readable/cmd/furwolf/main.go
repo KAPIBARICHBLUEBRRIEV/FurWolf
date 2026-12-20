@@ -43,6 +43,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "mode=%s network=%t sharing=%t quota_mib=%d\n", p.Mode, p.Network, p.Sharing, p.QuotaMiB)
 		return 0
 	}
+	if (len(args) == 1 || len(args) == 2 && args[1] != "") && args[0] == "reconcile" {
+		root := ".furwolf"
+		if len(args) == 2 {
+			root = args[1]
+		}
+		report, err := store.Reconcile(root)
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "healthy=%d restored=%d damaged=%d missing=%d cleaned=%d\n", report.Healthy, report.Restored, report.Damaged, report.Missing, report.Cleaned)
+		if report.Damaged+report.Missing > 0 {
+			return 1
+		}
+		return 0
+	}
 	if (len(args) == 2 || len(args) == 3 && args[2] != "") && args[1] != "" {
 		switch args[0] {
 		case "put", "get", "verify":
@@ -57,7 +73,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR]")
 	return 2
 }
 

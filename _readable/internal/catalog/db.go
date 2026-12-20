@@ -24,7 +24,7 @@ func OpenObjects(root string, writable bool) (*sql.DB, error) {
 	}
 	location := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
 	if writable {
-		location.RawQuery = "mode=rwc"
+		location.RawQuery = "mode=rwc&_txlock=immediate"
 	}
 	db, err := sql.Open("sqlite", location.String())
 	if err != nil {
@@ -42,7 +42,7 @@ func OpenObjects(root string, writable bool) (*sql.DB, error) {
 
 // RU: Register фиксирует размер опубликованного объекта один раз.
 // EN: Register records the published object's size once.
-func Register(db *sql.DB, id string, size int64) error {
+func Register(db *sql.Tx, id string, size int64) error {
 	_, err := db.Exec("INSERT INTO objects(sha256,size) VALUES(?,?) ON CONFLICT(sha256) DO UPDATE SET size=excluded.size", id, size)
 	return err
 }

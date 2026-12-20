@@ -12,7 +12,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR]\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR]\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -58,6 +58,10 @@ func TestObjectCLI(t *testing.T) {
 	var out, diag bytes.Buffer
 	if run([]string{"put", "input"}, &out, &diag) != 0 || out.String() != id+"\n" {
 		t.Fatalf("put: %s %s", out.String(), diag.String())
+	}
+	out.Reset()
+	if run([]string{"reconcile"}, &out, &diag) != 0 || out.String() != "healthy=1 restored=0 damaged=0 missing=0 cleaned=0\n" {
+		t.Fatalf("reconcile: %s %s", out.String(), diag.String())
 	}
 	if err := os.Remove("input"); err != nil {
 		t.Fatal(err)
