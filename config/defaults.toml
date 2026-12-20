@@ -1,0 +1,4 @@
+mode = "local"
+network = false
+sharing = false
+quota_mib = 1024

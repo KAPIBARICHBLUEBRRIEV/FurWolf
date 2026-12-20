@@ -4,20 +4,35 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/config"
 )
 
 const version = "0.1.0-dev"
 
-// RU: run выводит версию в stdout и возвращает 0. При неверных аргументах
-// пишет подсказку в stderr и возвращает 2, не завершая процесс.
-// EN: run prints the version to stdout and returns 0. On invalid arguments
-// it writes usage to stderr and returns 2 without terminating the process.
+// RU: run обрабатывает version независимо от профиля. Ошибка профиля даёт код 1,
+// неправильный синтаксис команды — код 2.
+// EN: run handles version independently of the profile. Profile failures return 1,
+// while invalid command syntax returns 2.
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(stdout, "furwolf", version)
 		return 0
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version")
+	if (len(args) == 1 || len(args) == 2 && args[1] != "") && args[0] == "profile" {
+		path := ""
+		if len(args) == 2 {
+			path = args[1]
+		}
+		p, err := config.Load(path)
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "mode=%s network=%t sharing=%t quota_mib=%d\n", p.Mode, p.Network, p.Sharing, p.QuotaMiB)
+		return 0
+	}
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE]")
 	return 2
 }
 
