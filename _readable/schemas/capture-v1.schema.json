@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FurWolf local capture v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","schemaVersion","source","capturedAtUTC","objectHash","size","collection","observerKey","rights"],
+  "properties": {
+    "id": {"type":"string","pattern":"^[0-9a-f]{64}$","description":"SHA-256 of the JCS-encoded record without id"},
+    "schemaVersion": {"const":1},
+    "source": {"type":"string","pattern":"\\S","maxLength":4096},
+    "capturedAtUTC": {"type":"string","format":"date-time","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{9}Z$"},
+    "objectHash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "size": {"type":"integer","minimum":0,"maximum":9007199254740991},
+    "collection": {"const":"local"},
+    "observerKey": {"const":"","description":"Unsigned local observation"},
+    "rights": {"const":"private"}
+  }
+}

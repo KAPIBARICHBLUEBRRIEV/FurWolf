@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -12,7 +13,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR]\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR]\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -77,5 +78,33 @@ func TestObjectCLI(t *testing.T) {
 	out.Reset()
 	if run([]string{"get", "../input"}, &out, &diag) != 1 || out.Len() != 0 {
 		t.Fatal("invalid identifier accepted")
+	}
+}
+
+// RU: TestArchiveCLI проверяет передачу ID между командами в отдельном каталоге.
+// EN: TestArchiveCLI checks the ID handoff across commands in a separate directory.
+func TestArchiveCLI(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "document")
+	if err := os.WriteFile(path, []byte("старая версия"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// RU: Сохраняем вывод каждого успешного вызова отдельно.
+	// EN: Capture the output of each successful invocation separately.
+	invoke := func(args ...string) string {
+		t.Helper()
+		var out, diag bytes.Buffer
+		if run(append(args, dir), &out, &diag) != 0 {
+			t.Fatalf("%v: %s", args, diag.String())
+		}
+		return out.String()
+	}
+	id := strings.TrimSpace(invoke("capture", "A", path))
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	history := invoke("history", "A")
+	if len(id) != 64 || !strings.Contains(history, id) || invoke("at", "A", "9999-12-31") != history || invoke("read", id) != "старая версия" {
+		t.Fatalf("unexpected revision %s: %s", id, history)
 	}
 }

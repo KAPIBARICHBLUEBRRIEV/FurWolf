@@ -19,7 +19,7 @@ func isSource(path string) bool {
 		".sh", ".ps1", ".cmd", ".bat", ".sql", ".html", ".css", ".wasmtext", ".wat", ".yml", ".yaml":
 		return true
 	}
-	return filepath.Base(path) == "go.mod" || filepath.Base(path) == "go.sum" || filepath.Base(path) == "defaults.toml"
+	return strings.HasSuffix(path, ".schema.json") || filepath.Base(path) == "go.mod" || filepath.Base(path) == "go.sum" || filepath.Base(path) == "defaults.toml"
 }
 
 // RU: TestReadableCopies сверяет каждую пару в обоих направлениях.

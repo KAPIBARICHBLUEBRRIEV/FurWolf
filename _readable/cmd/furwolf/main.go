@@ -1,9 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/archive"
 	"io"
 	"os"
+	"time"
 
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/config"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
@@ -73,7 +76,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR]")
+	if len(args) > 1 {
+		required := 0
+		switch args[0] {
+		case "capture", "at":
+			required = 3
+		case "history", "read":
+			required = 2
+		}
+		if required != 0 && (len(args) == required || len(args) == required+1) && args[1] != "" && args[len(args)-1] != "" && args[required-1] != "" {
+			root := ".furwolf"
+			if len(args) > required {
+				root = args[required]
+			}
+			if err := archiveCommand(root, args[:required], stdout); err != nil {
+				fmt.Fprintln(stderr, "furwolf:", err)
+				return 1
+			}
+			return 0
+		}
+	}
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR]")
 	return 2
 }
 
@@ -117,4 +140,36 @@ func objectCommand(command, arg, root string, out io.Writer) error {
 		_, err = io.Copy(out, obj)
 	}
 	return err
+}
+
+// RU: archiveCommand печатает ID, список описаний JSON или байты выбранной редакции.
+// EN: archiveCommand prints an ID, a JSON list of records or the selected revision's bytes.
+func archiveCommand(root string, args []string, out io.Writer) error {
+	switch args[0] {
+	case "capture":
+		c, err := archive.Save(root, args[1], args[2], time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(out, c.ID)
+		return err
+	case "read":
+		file, err := archive.Read(root, args[1])
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		_, err = io.Copy(out, file)
+		return err
+	default:
+		when := ""
+		if args[0] == "at" {
+			when = args[2]
+		}
+		records, err := archive.History(root, args[1], when)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(records)
+	}
 }

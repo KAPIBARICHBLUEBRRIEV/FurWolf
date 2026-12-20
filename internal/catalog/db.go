@@ -11,6 +11,9 @@ import (
 //go:embed 001_objects.sql
 var objectsSQL string
 
+//go:embed 002_captures.sql
+var capturesSQL string
+
 // RU: OpenObjects создаёт реестр при импорте. Чтение не создаёт новую базу.
 // EN: OpenObjects initializes the registry on import. Reads never create a database.
 func OpenObjects(root string, writable bool) (*sql.DB, error) {
@@ -24,7 +27,7 @@ func OpenObjects(root string, writable bool) (*sql.DB, error) {
 	}
 	location := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
 	if writable {
-		location.RawQuery = "mode=rwc&_txlock=immediate"
+		location.RawQuery = "mode=rwc&_txlock=immediate&_pragma=foreign_keys(1)"
 	}
 	db, err := sql.Open("sqlite", location.String())
 	if err != nil {
@@ -32,7 +35,7 @@ func OpenObjects(root string, writable bool) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if writable {
-		if _, err = db.Exec(objectsSQL); err != nil {
+		if _, err = db.Exec(objectsSQL + "\n" + capturesSQL); err != nil {
 			db.Close()
 			return nil, err
 		}

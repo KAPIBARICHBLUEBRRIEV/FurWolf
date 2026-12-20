@@ -2,6 +2,7 @@
 
 import ctypes as c
 import hashlib
+import json
 from pathlib import Path
 import signal
 import subprocess
@@ -47,6 +48,9 @@ def check(binary):
             ([binary, "reconcile"], 0),
             ([binary, "verify", digest], 0),
             ([binary, "get", digest], 0),
+            ([binary, "capture", "https://example.invalid/story", "sample"], 0),
+            ([binary, "history", "https://example.invalid/story"], 0),
+            ([binary, "at", "https://example.invalid/story", "9999-12-31"], 0),
             ([binary], 2),
         ]
         for command, expected in cases:
@@ -54,7 +58,12 @@ def check(binary):
                                     capture_output=True, timeout=10)
             if result.returncode != expected:
                 raise RuntimeError((command, result.returncode, result.stderr))
-            if command[1:2] == ["get"] and result.stdout != sample:
+            if command[1:2] == ["capture"]:
+                capture_id = result.stdout.decode().strip()
+                cases.append(([binary, "read", capture_id], 0))
+            if len(command) > 1 and command[1] in ("history", "at") and json.loads(result.stdout)[0]["id"] != capture_id:
+                raise RuntimeError("unexpected snapshot")
+            if len(command) > 1 and command[1] in ("get", "read") and result.stdout != sample:
                 raise RuntimeError("stored bytes differ")
             print(command, result.returncode)
 

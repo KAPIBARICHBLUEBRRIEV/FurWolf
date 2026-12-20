@@ -3,6 +3,7 @@ module github.com/KAPIBARICHBLUEBRRIEV/FurWolf
 go 1.26.0
 
 require (
+	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2
 	github.com/pelletier/go-toml/v2 v2.2.4
 	modernc.org/sqlite v1.64.0
 )
