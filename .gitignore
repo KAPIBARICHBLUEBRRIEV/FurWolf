@@ -1,0 +1,31 @@
+# Local FurWolf profiles and test archives
+/.furwolf/
+/profiles/
+/data/
+/staging/
+/deploy/lab/state/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.warc
+*.warc.gz
+*.wacz
+
+# Local configuration and private keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+swarm.key
+/config/local.toml
+
+# Builds and local tools
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+.DS_Store
+Thumbs.db
