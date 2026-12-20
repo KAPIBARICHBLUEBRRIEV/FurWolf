@@ -12,7 +12,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR]\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -43,5 +43,35 @@ func TestRun(t *testing.T) {
 				t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 			}
 		})
+	}
+}
+
+// RU: TestObjectCLI удаляет оригинал и проверяет вывод каждой команды хранилища.
+// EN: TestObjectCLI deletes the input and checks each storage command's output.
+func TestObjectCLI(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const input = "abc"
+	const id = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	if err := os.WriteFile("input", []byte(input), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, diag bytes.Buffer
+	if run([]string{"put", "input"}, &out, &diag) != 0 || out.String() != id+"\n" {
+		t.Fatalf("put: %s %s", out.String(), diag.String())
+	}
+	if err := os.Remove("input"); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if run([]string{"get", id}, &out, &diag) != 0 || out.String() != input {
+		t.Fatalf("get: %s %s", out.String(), diag.String())
+	}
+	out.Reset()
+	if run([]string{"verify", id}, &out, &diag) != 0 || out.String() != "OK "+id+"\n" || diag.Len() != 0 {
+		t.Fatalf("verify: %s %s", out.String(), diag.String())
+	}
+	out.Reset()
+	if run([]string{"get", "../input"}, &out, &diag) != 1 || out.Len() != 0 {
+		t.Fatal("invalid identifier accepted")
 	}
 }

@@ -1,6 +1,7 @@
 """Linux smoke test. Run with python3 tests/offline.py ./furwolf."""
 
 import ctypes as c
+import hashlib
 from pathlib import Path
 import signal
 import subprocess
@@ -33,12 +34,18 @@ def check(binary):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "bad.toml").write_text("mode='local'\nquota_mib=8\nnetwork=true")
+        sample = b"FurWolf"
+        (root / "sample").write_bytes(sample)
+        digest = hashlib.sha256(sample).hexdigest()
         cases = [
             ([sys.executable, "-I", "-c", "import socket; socket.socket()"], -signal.SIGSYS),
             ([binary, "version"], 0),
             ([binary, "doctor"], 0),
             ([binary, "profile"], 0),
             ([binary, "profile", "bad.toml"], 1),
+            ([binary, "put", "sample"], 0),
+            ([binary, "verify", digest], 0),
+            ([binary, "get", digest], 0),
             ([binary], 2),
         ]
         for command, expected in cases:
@@ -46,6 +53,8 @@ def check(binary):
                                     capture_output=True, timeout=10)
             if result.returncode != expected:
                 raise RuntimeError((command, result.returncode, result.stderr))
+            if command[1:2] == ["get"] and result.stdout != sample:
+                raise RuntimeError("stored bytes differ")
             print(command, result.returncode)
 
 

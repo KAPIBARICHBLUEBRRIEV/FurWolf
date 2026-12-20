@@ -7,6 +7,7 @@ import (
 
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/config"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/store"
 )
 
 const version = "0.1.0-dev"
@@ -42,7 +43,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "mode=%s network=%t sharing=%t quota_mib=%d\n", p.Mode, p.Network, p.Sharing, p.QuotaMiB)
 		return 0
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor")
+	if (len(args) == 2 || len(args) == 3 && args[2] != "") && args[1] != "" {
+		switch args[0] {
+		case "put", "get", "verify":
+			root := ".furwolf"
+			if len(args) == 3 {
+				root = args[2]
+			}
+			if err := objectCommand(args[0], args[1], root, stdout); err != nil {
+				fmt.Fprintln(stderr, "furwolf:", err)
+				return 1
+			}
+			return 0
+		}
+	}
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR]")
 	return 2
 }
 
@@ -50,4 +65,40 @@ func run(args []string, stdout, stderr io.Writer) int {
 // EN: main skips the executable name and passes the exit code to the operating system.
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// RU: objectCommand отделяет чистые байты get от текстовых ответов put и verify.
+// EN: objectCommand keeps get's raw bytes separate from put and verify text output.
+func objectCommand(command, arg, root string, out io.Writer) error {
+	if command == "put" {
+		src, err := os.Open(arg)
+		if err != nil {
+			return err
+		}
+		defer src.Close()
+		info, err := src.Stat()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected a regular file")
+		}
+		id, err := store.Put(root, src)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(out, id)
+		return err
+	}
+	obj, err := store.Open(root, arg)
+	if err != nil {
+		return err
+	}
+	defer obj.Close()
+	if command == "verify" {
+		_, err = fmt.Fprintln(out, "OK", arg)
+	} else {
+		_, err = io.Copy(out, obj)
+	}
+	return err
 }
