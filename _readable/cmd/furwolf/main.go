@@ -6,17 +6,27 @@ import (
 	"os"
 
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/config"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
 )
 
 const version = "0.1.0-dev"
 
-// RU: run обрабатывает version независимо от профиля. Ошибка профиля даёт код 1,
+// RU: run обрабатывает version независимо от профиля. Ошибка профиля или диагностики даёт код 1,
 // неправильный синтаксис команды — код 2.
-// EN: run handles version independently of the profile. Profile failures return 1,
+// EN: run handles version independently of the profile. Profile or diagnostic failures return 1,
 // while invalid command syntax returns 2.
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && args[0] == "version" {
 		fmt.Fprintln(stdout, "furwolf", version)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "doctor" {
+		sqliteVersion, err := catalog.ProbeFTS5()
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "SQLite %s FTS5 OK\n", sqliteVersion)
 		return 0
 	}
 	if (len(args) == 1 || len(args) == 2 && args[1] != "") && args[0] == "profile" {
@@ -32,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "mode=%s network=%t sharing=%t quota_mib=%d\n", p.Mode, p.Network, p.Sharing, p.QuotaMiB)
 		return 0
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE]")
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor")
 	return 2
 }
 

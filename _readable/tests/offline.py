@@ -36,6 +36,7 @@ def check(binary):
         cases = [
             ([sys.executable, "-I", "-c", "import socket; socket.socket()"], -signal.SIGSYS),
             ([binary, "version"], 0),
+            ([binary, "doctor"], 0),
             ([binary, "profile"], 0),
             ([binary, "profile", "bad.toml"], 1),
             ([binary], 2),

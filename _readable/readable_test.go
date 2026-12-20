@@ -16,7 +16,7 @@ const mirror = "_readable"
 func isSource(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".go", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py",
-		".sh", ".ps1", ".cmd", ".bat", ".sql", ".html", ".css", ".wasmtext", ".wat":
+		".sh", ".ps1", ".cmd", ".bat", ".sql", ".html", ".css", ".wasmtext", ".wat", ".yml", ".yaml":
 		return true
 	}
 	return filepath.Base(path) == "go.mod" || filepath.Base(path) == "go.sum" || filepath.Base(path) == "defaults.toml"

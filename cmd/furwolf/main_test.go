@@ -12,7 +12,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE]\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -31,6 +31,7 @@ func TestRun(t *testing.T) {
 		{"empty-path", []string{"profile", ""}, 2, "", usage},
 		{"missing", nil, 2, "", usage},
 		{"unknown", []string{"unknown"}, 2, "", usage},
+		{"doctor-extra", []string{"doctor", "extra"}, 2, "", usage},
 		{"extra", []string{"version", "extra"}, 2, "", usage},
 	} {
 		// RU: Подтест изолирует вывод текущего вызова в двух буферах.

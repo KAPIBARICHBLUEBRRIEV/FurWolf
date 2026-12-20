@@ -1,0 +1,29 @@
+name: FurWolf
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+      - run: go mod verify
+      - run: go test -mod=readonly -count=1 -v ./...
+      - run: go vet ./...
+      - run: go build -mod=readonly ./cmd/furwolf
+      - name: SQLite FTS5 smoke test
+        shell: bash
+        run: ./furwolf doctor
