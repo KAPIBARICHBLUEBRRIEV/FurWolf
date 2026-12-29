@@ -40,13 +40,22 @@ func ServeLease(root string, raw []byte, id string, local tls.Certificate, reade
 			return
 		}
 		c := b.Capture
-		if r.Method != http.MethodGet || r.URL.Path != "/objects/"+c.Hash {
+		challenges := r.Header.Values("FurWolf-Challenge")
+		path := "/objects/"
+		if len(challenges) > 0 {
+			path = "/checks/"
+		}
+		if r.Method != http.MethodGet || r.URL.Path != path+c.Hash {
 			http.NotFound(w, r)
 			return
 		}
 		ok, err := Active(root, c.Hash, c.Collection, time.Now())
 		if err != nil || !ok {
 			http.NotFound(w, r)
+			return
+		}
+		if len(challenges) > 0 {
+			respond(w, root, c.Hash, c.Size, challenges)
 			return
 		}
 		transport.ShareOne(root, c.Hash).ServeHTTP(w, r)

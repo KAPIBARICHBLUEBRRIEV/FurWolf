@@ -46,6 +46,7 @@ def check(binary):
             ([binary, "profile", "bad.toml"], 1),
             ([binary, "put", "sample"], 0),
             ([binary, "reconcile"], 0),
+            ([binary, "usage"], 0),
             ([binary, "verify", digest], 0),
             ([binary, "get", digest], 0),
             ([binary, "capture", "https://example.invalid/story", "sample"], 0),

@@ -28,6 +28,24 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return runTrust(args, os.Stdin, stdout, stderr)
 		}
 	}
+	if len(args) > 0 && args[0] == "usage" && len(args) <= 3 && (len(args) < 2 || args[1] != "") && (len(args) < 3 || args[2] != "") {
+		root, kubo := ".furwolf", ""
+		if len(args) >= 2 {
+			root = args[1]
+		}
+		if len(args) == 3 {
+			kubo = args[2]
+		}
+		report, err := store.Measure(root, kubo)
+		if err == nil {
+			err = json.NewEncoder(stdout).Encode(report)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "search" {
 		return runSearch(args[1:], stdout, stderr)
 	}
@@ -122,7 +140,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
 	return 2
 }
 

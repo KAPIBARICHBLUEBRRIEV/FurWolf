@@ -48,6 +48,10 @@ func requestPeer(req *http.Request, cfg *tls.Config) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
+	if req.Header.Get("FurWolf-Challenge") != "" && (resp.Header.Get("FurWolf-Response") != "1" || resp.ContentLength != 32) {
+		resp.Body.Close()
+		return nil, errors.New("invalid challenge response")
+	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
 		return nil, fmt.Errorf("provider HTTP %d", resp.StatusCode)

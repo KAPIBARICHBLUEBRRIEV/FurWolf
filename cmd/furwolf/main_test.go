@@ -2,10 +2,15 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/store"
 )
 
 // RU: TestRun проверяет версию, профиль и ошибки ввода. Для каждого случая
@@ -13,7 +18,7 @@ import (
 // EN: TestRun covers version, profile and invalid invocations.
 // Each case specifies the expected exit code and both output streams.
 func TestRun(t *testing.T) {
-	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]\n"
+	const usage = "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]\n"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "local.toml")
 	if err := os.WriteFile(path, []byte("mode='local'\nquota_mib=32"), 0600); err != nil {
@@ -113,5 +118,44 @@ func TestArchiveCLI(t *testing.T) {
 	}
 	if len(id) != 64 || !strings.Contains(history, id) || invoke("at", "A", "9999-12-31") != history || invoke("read", id) != "старая версия" {
 		t.Fatalf("unexpected revision %s: %s", id, history)
+	}
+}
+
+// RU: TestUsage проверяет отчёт без записи в профиль и исключает повторный учёт жёстких ссылок.
+// EN: TestUsage checks read-only reporting and prevents double counting hard links.
+func TestUsage(t *testing.T) {
+	root, kubo := t.TempDir(), t.TempDir()
+	for _, dir := range []string{"objects", "staging", "quarantine"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, size := range map[string]int{filepath.Join(root, "objects", "a"): 15, filepath.Join(root, "staging", "b"): 7, filepath.Join(root, "quarantine", "c"): 2, filepath.Join(root, "catalog.sqlite"): 3, filepath.Join(kubo, "block"): 6} {
+		if err := os.WriteFile(path, make([]byte, size), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Link(filepath.Join(root, "objects", "a"), filepath.Join(root, "staging", "link")); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if run([]string{"usage", root, kubo}, &buf, io.Discard) != 0 {
+		t.Fatal("usage failed")
+	}
+	var usage store.Usage
+	if err := json.Unmarshal(buf.Bytes(), &usage); err != nil {
+		t.Fatal(err)
+	}
+	if usage.Total != 33 || usage.DuplicateLinks != 1 || usage.Objects != 15 || usage.Staging != 7 || usage.Quarantine != 2 || usage.Other != 3 || usage.Kubo != 6 {
+		t.Fatal(usage)
+	}
+	if runtime.GOOS == "linux" && usage.Allocated == nil {
+		t.Fatal("missing block count")
+	}
+	if run([]string{"usage", root, root}, io.Discard, io.Discard) != 1 {
+		t.Fatal("overlap")
+	}
+	if run([]string{"usage", filepath.Join(root, "absent")}, io.Discard, io.Discard) != 1 {
+		t.Fatal("absent root")
 	}
 }

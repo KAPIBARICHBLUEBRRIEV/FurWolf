@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -47,6 +48,18 @@ type Session struct {
 // RU: Open запрашивает один объект по защищённому соединению без DNS, прокси и переходов.
 // EN: Open requests one object over authenticated TLS without DNS, proxies or redirects.
 func (s Session) Open(ctx context.Context, digest string) (io.ReadCloser, error) {
+	return s.request(ctx, digest, nil)
+}
+
+// RU: Challenge передаёт случайное значение, не раскрывая ожидаемый ответ.
+// EN: Challenge sends a fresh value without disclosing the expected response.
+func (s Session) Challenge(ctx context.Context, digest string, nonce [32]byte) (io.ReadCloser, error) {
+	return s.request(ctx, digest, nonce[:])
+}
+
+// RU: request применяет одни ограничения адреса и TLS к обоим видам чтения.
+// EN: request applies the same endpoint and TLS restrictions to both reads.
+func (s Session) request(ctx context.Context, digest string, nonce []byte) (io.ReadCloser, error) {
 	a := s.Peer.Address
 	if a.Port() == 0 || (!a.Addr().IsLoopback() && !a.Addr().IsPrivate()) || a.Addr().Zone() != "" {
 		return nil, errors.New("expected private lab address")
@@ -55,9 +68,16 @@ func (s Session) Open(ctx context.Context, digest string) (io.ReadCloser, error)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+a.String()+"/objects/"+digest, nil)
+	path := "/objects/"
+	if nonce != nil {
+		path = "/checks/"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+a.String()+path+digest, nil)
 	if err != nil {
 		return nil, err
+	}
+	if nonce != nil {
+		req.Header.Set("FurWolf-Challenge", hex.EncodeToString(nonce))
 	}
 	return requestPeer(req, cfg)
 }
