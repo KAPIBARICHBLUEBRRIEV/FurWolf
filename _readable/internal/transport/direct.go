@@ -24,6 +24,12 @@ func (d Direct) Open(ctx context.Context, digest string) (io.ReadCloser, error) 
 	if err != nil {
 		return nil, err
 	}
+	return requestLocal(req)
+}
+
+// RU: requestLocal применяет одинаковые ограничения к прямой передаче и RPC.
+// EN: requestLocal applies the same limits to direct and RPC transfers.
+func requestLocal(req *http.Request) (io.ReadCloser, error) {
 	client := http.Client{
 		Timeout:   15 * time.Second,
 		Transport: &http.Transport{DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 8192},

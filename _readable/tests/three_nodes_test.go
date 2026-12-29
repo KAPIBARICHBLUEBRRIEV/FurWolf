@@ -169,3 +169,42 @@ func TestLoopback(t *testing.T) {
 		t.Fatal("redirect followed")
 	}
 }
+
+// RU: TestKuboRPC проверяет адрес, метод и привязку CID без установки Kubo.
+// EN: TestKuboRPC checks address, method and CID binding without installing Kubo.
+func TestKuboRPC(t *testing.T) {
+	const cid = "bafybeifl4l2dysmqqdpjnmqdicwurldjhlxfknuctryxlrp7evzqaofhpq"
+	digest := strings.Repeat("a", 64)
+	var hits atomic.Int32
+	// RU: Локальная заглушка принимает только запрос чтения выбранного CID.
+	// EN: The local stub accepts only a read of the selected CID.
+	peer, _ := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.Method != http.MethodPost || r.URL.RequestURI() != "/api/v0/cat?arg="+cid {
+			t.Error("unexpected RPC")
+		}
+		io.WriteString(w, "fixture")
+	}))
+	k := transport.Kubo{Address: peer.Address, CID: cid, Digest: digest}
+	stream, err := k.Open(t.Context(), digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(stream)
+	stream.Close()
+	if err != nil || string(data) != "fixture" {
+		t.Fatal("RPC read", err)
+	}
+	for _, bad := range []transport.Kubo{
+		{Address: k.Address, CID: cid + "&arg=other", Digest: digest},
+		{Address: k.Address, CID: cid, Digest: "another"},
+		{Address: netip.MustParseAddrPort("192.0.2.1:1234"), CID: cid, Digest: digest},
+	} {
+		if _, err := bad.Open(t.Context(), digest); err == nil {
+			t.Fatal("invalid mapping accepted")
+		}
+	}
+	if hits.Load() != 1 {
+		t.Fatal("unexpected calls")
+	}
+}
