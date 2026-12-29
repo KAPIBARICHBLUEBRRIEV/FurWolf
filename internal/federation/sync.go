@@ -28,7 +28,11 @@ const schema = `CREATE TABLE IF NOT EXISTS feed_heads(
 ) STRICT;
 CREATE VIRTUAL TABLE IF NOT EXISTS feed_text USING fts5(
  publisher UNINDEXED, capture UNINDEXED, page UNINDEXED, excerpt, tokenize='unicode61'
-);`
+);
+CREATE TABLE IF NOT EXISTS feed_urls(
+ publisher TEXT, capture TEXT, source TEXT, page_id INTEGER UNIQUE, PRIMARY KEY(publisher,capture)
+) STRICT;
+`
 
 type Head struct {
 	Cursor int64  `json:"cursor"`
@@ -191,6 +195,10 @@ func open(root string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := backfill(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return db, nil
 }
 
@@ -237,8 +245,11 @@ func Apply(root, publisher string, raw []byte) (Head, error) {
 	if _, err = tx.Exec("DELETE FROM feed_text WHERE publisher=? AND capture=?", publisher, c.Capture); err != nil {
 		return old, err
 	}
+	if _, err := tx.Exec("DELETE FROM feed_urls WHERE publisher=? AND capture=?", publisher, c.Capture); err != nil {
+		return old, err
+	}
 	if !c.Remove {
-		if _, err = tx.Exec("INSERT INTO feed_text(publisher,capture,page,excerpt) VALUES(?,?,?,?)", publisher, c.Capture, string(raw), c.Excerpt); err != nil {
+		if err = insertPage(tx, publisher, c, raw); err != nil {
 			return old, err
 		}
 	}
@@ -309,7 +320,12 @@ func Sync(ctx context.Context, root string, src Source, budget int64) error {
 		if err = ctx.Err(); err != nil {
 			return err
 		}
-		next, err := Apply(root, src.Publisher, raw)
+		var next Head
+		if h.Cursor == 0 && bytes.HasPrefix(raw, []byte(`{"proof":`)) {
+			next, err = Bootstrap(root, src.Publisher, raw)
+		} else {
+			next, err = Apply(root, src.Publisher, raw)
+		}
 		if err != nil {
 			return err
 		}

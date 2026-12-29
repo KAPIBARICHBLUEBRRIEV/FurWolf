@@ -15,6 +15,8 @@ import (
 )
 
 type Hit struct {
+	Excerpt      string
+	VerifiedText bool
 	archive.Capture
 	Local      bool
 	Available  bool
@@ -22,6 +24,7 @@ type Hit struct {
 }
 
 type Results struct {
+	Unchecked   []string
 	Hits        []Hit
 	Incomplete  bool
 	Unavailable []string

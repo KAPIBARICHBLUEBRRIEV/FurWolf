@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -77,6 +78,18 @@ func (s Session) Catalog(ctx context.Context, after int64) (io.ReadCloser, error
 // RU: get использует заданный адрес и сертификаты для всех типов запросов.
 // EN: get uses the configured endpoint and certificates for all request types.
 func (s Session) get(ctx context.Context, path string, nonce []byte) (io.ReadCloser, error) {
+	return s.send(ctx, path, nonce, nil)
+}
+
+// RU: Query передаёт явно разрешённый запрос в теле POST, не включая фразу в URL.
+// EN: Query sends an explicitly allowed POST body without putting terms in the URL.
+func (s Session) Query(ctx context.Context, data []byte) (io.ReadCloser, error) {
+	return s.send(ctx, "/catalog/v1/query", nil, data)
+}
+
+// RU: send сохраняет привязку сертификата и запрет переадресации для обоих методов.
+// EN: send preserves certificate pinning and redirect restrictions for both methods.
+func (s Session) send(ctx context.Context, path string, nonce, data []byte) (io.ReadCloser, error) {
 	a := s.Peer.Address
 	if a.Port() == 0 || (!a.Addr().IsLoopback() && !a.Addr().IsPrivate()) || a.Addr().Zone() != "" {
 		return nil, errors.New("expected private lab address")
@@ -86,7 +99,13 @@ func (s Session) get(ctx context.Context, path string, nonce []byte) (io.ReadClo
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+a.String()+path, nil)
+	method := http.MethodGet
+	var body io.Reader
+	if data != nil {
+		method = http.MethodPost
+		body = strings.NewReader(string(data))
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "https://"+a.String()+path, body)
 	if err != nil {
 		return nil, err
 	}

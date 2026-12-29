@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FurWolf · Поиск</title>
+<link rel="stylesheet" href="portal.css"><script src="portal.js" defer></script>
+</head><body>
+<header><strong><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M3 3 19 13 24 10 29 13 45 3 40 25 24 45 8 25Z" fill="currentColor"/><path d="m9 10 9 7-7 3zm30 0-9 7 7 3zM13 24l8 2 1 4zm22 0-8 2-1 4zm-15 11h8l-4 5Z" fill="#11241f"/></svg> FurWolf</strong><span id="status">Локальный профиль</span></header>
+<main>
+<h1>Поиск</h1>
+<form id="form" autocomplete="off">
+<div class="switch" role="group" aria-label="Где искать">
+<button type="button" id="wolf" aria-pressed="true">Сеть FurWolf</button>
+<button type="button" id="web" aria-pressed="false">Интернет</button></div>
+<section class="panel">
+<label for="query">Фраза или точная ссылка</label>
+<div class="line"><input required id="query" placeholder="Старый маяк или https://…" spellcheck="false"><button id="submit">Найти</button></div>
+<div id="archive">
+<button id="example" type="button" hidden>Демо · Найти «зелёный огонь» в истории маяка</button>
+<div id="details" hidden>
+<label for="phrase">Текст внутри страницы</label>
+<input id="phrase" placeholder="Оставьте пустым, чтобы найти все версии" spellcheck="false">
+<label class="option"><input type="checkbox" id="deep">Проверить полный текст всех найденных версий</label>
+<small>FurWolf запросит недостающие копии по хешу. Исходный сайт не открывается.</small>
+</div>
+<fieldset id="feeds"><legend>Темы подписок</legend></fieldset>
+<label id="consent" class="option"><input type="checkbox" id="remote">Отправить запрос выбранным индексаторам</label>
+</div>
+<p id="note"></p>
+</section></form>
+<div id="message" role="status"></div><div id="results"></div>
+</main></body></html>

@@ -1,0 +1,34 @@
+:root{color-scheme:dark;--mint:#9de7b8;--muted:#b1c4be;font:16px/1.5 system-ui,sans-serif;color:#f2faf6;background:#0e1918}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 30% 0,#1a3430,transparent 65%)}
+header,strong,.line,.switch,.option{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:22px 6%;border-bottom:1px solid #ffffff16;color:var(--muted);font-size:14px}
+strong{font-size:23px;letter-spacing:-.7px;color:white}
+svg{width:37px;color:var(--mint)}
+main{max-width:800px;margin:auto;padding:clamp(24px,7vw,72px) 20px}
+h1{font-size:clamp(35px,6vw,50px);margin:0 0 22px;letter-spacing:-2px}
+button,input{font:inherit;border-radius:11px;padding:12px 18px;border:1px solid transparent}
+button{background:var(--mint);color:#0a261c;font-weight:650;cursor:pointer}
+button:hover{filter:brightness(1.13)}
+button:disabled{opacity:.6}
+input:not([type]){width:100%;min-width:0;background:#0b1716;border-color:#45605a}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--mint);flex-shrink:0}
+.switch{width:fit-content;padding:5px;gap:4px;background:#0a1413;border-radius:15px;margin-bottom:18px}
+.switch button{padding:9px 19px}
+[aria-pressed=false]{color:var(--muted);background:none}
+.panel,article{border:1px solid #344e48;border-radius:18px;padding:clamp(16px,4vw,29px);background:#162624;margin-bottom:18px}
+label,legend{display:block;font-size:15px;font-weight:550}
+.line,#phrase{margin-top:9px}
+.option{margin-top:14px;font-weight:400}
+small,#note,#message,legend{color:var(--muted);font-size:14px}
+#note{margin:18px 0 0}
+#details,fieldset{margin:21px 0 0;border:0;border-top:1px solid #37504a;padding:16px 0 0}
+fieldset label{display:inline-flex;margin:0 18px 0 0;gap:6px;align-items:center}
+#message{margin:25px 0 13px}
+article{overflow-wrap:anywhere}
+article h2{color:var(--mint);font-size:19px;margin:0 0 9px}
+pre{white-space:pre-wrap;word-break:break-word;font:inherit;max-height:24rem;overflow:auto}
+[hidden]{display:none!important}
+@media(max-width:500px){.line{display:grid;grid-template-columns:1fr}header span{max-width:48%;text-align:right}.switch button{font-size:14px;padding:10px 14px}}
+#example{background:none;color:var(--mint);font-size:14px;padding:12px 0 0;text-align:left;text-decoration:underline;text-underline-offset:4px}
+.versions{margin-top:15px;border:1px solid #45605a;background:#14221f;color:var(--mint);font-size:14px}summary{cursor:pointer;color:var(--muted)}

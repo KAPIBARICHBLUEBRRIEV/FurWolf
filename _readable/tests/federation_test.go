@@ -201,3 +201,87 @@ func TestFederation(t *testing.T) {
 		f.Close()
 	}
 }
+
+// RU: TestCheckpoint проверяет компактную загрузку, отказ от подмены и продолжение по журналу.
+// EN: TestCheckpoint checks compact bootstrap, tamper rejection and subsequent incremental sync.
+func TestCheckpoint(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	at := time.Now()
+	seed := bytes.Repeat([]byte{4}, 32)
+	pub := publicKey(seed)
+	for _, root := range []string{a, b} {
+		if err := trust.SetGrant(root, pub, "publication", "catalog-v1", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := trust.SetGrant(root, pub, trust.Observation, "local", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(a, "fixture")
+	if err := os.WriteFile(path, []byte("lighthouse beacon"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := archive.Save(a, "https://archive.example/page", path, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := trust.Export(c, true, seed, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var head federation.Head
+	var pages, points [][]byte
+	var total int
+	for i := 0; i < 257; i++ {
+		var raw []byte
+		if i%2 == 0 {
+			raw, head, err = federation.Publish(a, head, c.ID, bundle, "beacon", true, seed, at)
+		} else {
+			raw, head, err = federation.Withdraw(head, c.ID, seed, at)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages = append(pages, raw)
+		total += len(raw)
+	}
+	// RU: Сохраняем каждую 64-ю позицию как вариант старта для нового читателя.
+	// EN: Retain every 64th position as a possible bootstrap for a fresh reader.
+	err = federation.Periodic(a, pub, pages, 64, seed, at, func(raw []byte) error {
+		points = append(points, raw)
+		return nil
+	})
+	if err != nil || len(points) != 4 {
+		t.Fatal(err)
+	}
+	point := points[3]
+	bad := bytes.Replace(point, []byte(`"cursor":256`), []byte(`"cursor":255`), 1)
+	if _, err := federation.Bootstrap(b, pub, bad); err == nil {
+		t.Fatal("forged checkpoint")
+	}
+	index, err := federation.Indexer(a, pub, pages, point)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, client := identity(t), identity(t)
+	cfg, err := transport.TLSFor(server, client.Leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer, _ := listen(t, transport.ReplicaServer(cfg, index), server.Leaf)
+	src := federation.Source{Publisher: pub, Session: transport.Session{Peer: peer, Local: client}}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	budget := len(point) + 2*len(pages[256])
+	if err := federation.Sync(ctx, b, src, int64(budget)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := federation.Bootstrap(b, pub, points[0]); err == nil {
+		t.Fatal("checkpoint rollback")
+	}
+	got, err := federation.Find(b, "beacon", []string{pub})
+	if err != nil || len(got.Hits) != 1 {
+		t.Fatal(got, err)
+	}
+	t.Logf("257 changes: log=%d checkpoint+tail+confirmation=%d", total, budget)
+}
