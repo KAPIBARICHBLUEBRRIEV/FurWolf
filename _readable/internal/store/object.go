@@ -1,10 +1,12 @@
 package store
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -20,6 +22,22 @@ func Put(root string, src io.Reader) (string, error) {
 // RU: put принимает операцию копирования для воспроизводимой имитации ошибок записи.
 // EN: put accepts a copy operation so tests can reproduce write failures.
 func put(root string, src io.Reader, copyData func(io.Writer, io.Reader) (int64, error)) (string, error) {
+	return publish(context.Background(), root, src, copyData, "", 0)
+}
+
+// RU: PutExpected читает максимум на байт больше ожидаемого и запрещает публикацию несовпадающего объекта.
+// EN: PutExpected reads at most one extra byte and prevents publication of a mismatched object.
+func PutExpected(ctx context.Context, root string, src io.Reader, id string, size int64) error {
+	if !objectName.MatchString(id) || size < 0 || size == math.MaxInt64 {
+		return ErrIntegrity
+	}
+	_, err := publish(ctx, root, io.LimitReader(src, size+1), io.Copy, id, size)
+	return err
+}
+
+// RU: publish сверяет временную копию перед созданием ссылки и регистрацией в каталоге.
+// EN: publish checks staged bytes before linking and registering them in the catalog.
+func publish(ctx context.Context, root string, src io.Reader, copyData func(io.Writer, io.Reader) (int64, error), expected string, length int64) (string, error) {
 	staging := filepath.Join(root, "staging")
 	if err := os.MkdirAll(staging, 0700); err != nil {
 		return "", err
@@ -63,6 +81,12 @@ func put(root string, src io.Reader, copyData func(io.Writer, io.Reader) (int64,
 		return "", closeErr
 	}
 	id := fmt.Sprintf("%x", h.Sum(nil))
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if expected != "" && (id != expected || size != length) {
+		return "", ErrIntegrity
+	}
 	path := filepath.Join(root, "objects", id[:2], id)
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return "", err
