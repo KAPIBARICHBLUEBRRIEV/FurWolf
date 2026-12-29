@@ -126,3 +126,13 @@ func status(root string, e Evidence) (Status, error) {
 		return Unavailable, errors.New("invalid registry state")
 	}
 }
+
+// RU: Granted читает актуальное разрешение для проверенной подписи без изменения реестра.
+// EN: Granted reads the current grant for verified evidence without changing the registry.
+func Granted(root, signer, kind, scope string) (bool, error) {
+	if !validGrant(signer, kind, scope) {
+		return false, errors.New("invalid grant")
+	}
+	state, err := status(root, Evidence{Signer: signer, Kind: kind, Scope: scope})
+	return state == Trusted, err
+}

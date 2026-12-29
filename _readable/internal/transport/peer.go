@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"time"
 )
 
@@ -60,6 +61,22 @@ func (s Session) Challenge(ctx context.Context, digest string, nonce [32]byte) (
 // RU: request применяет одни ограничения адреса и TLS к обоим видам чтения.
 // EN: request applies the same endpoint and TLS restrictions to both reads.
 func (s Session) request(ctx context.Context, digest string, nonce []byte) (io.ReadCloser, error) {
+	path := "/objects/"
+	if nonce != nil {
+		path = "/checks/"
+	}
+	return s.get(ctx, path+digest, nonce)
+}
+
+// RU: Catalog загружает страницу по курсору без передачи поискового текста.
+// EN: Catalog retrieves a page by cursor without sending search terms.
+func (s Session) Catalog(ctx context.Context, after int64) (io.ReadCloser, error) {
+	return s.get(ctx, "/catalog/v1/"+strconv.FormatInt(after, 10), nil)
+}
+
+// RU: get использует заданный адрес и сертификаты для всех типов запросов.
+// EN: get uses the configured endpoint and certificates for all request types.
+func (s Session) get(ctx context.Context, path string, nonce []byte) (io.ReadCloser, error) {
 	a := s.Peer.Address
 	if a.Port() == 0 || (!a.Addr().IsLoopback() && !a.Addr().IsPrivate()) || a.Addr().Zone() != "" {
 		return nil, errors.New("expected private lab address")
@@ -68,11 +85,8 @@ func (s Session) request(ctx context.Context, digest string, nonce []byte) (io.R
 	if err != nil {
 		return nil, err
 	}
-	path := "/objects/"
-	if nonce != nil {
-		path = "/checks/"
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+a.String()+path+digest, nil)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+a.String()+path, nil)
 	if err != nil {
 		return nil, err
 	}

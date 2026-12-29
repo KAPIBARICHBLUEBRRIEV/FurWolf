@@ -17,9 +17,9 @@ type Result struct {
 	Available bool `json:"available"`
 }
 
-// RU: phrase экранирует операторы FTS5. Звёздочка в конце расширяет последнее слово.
-// EN: phrase quotes FTS5 operators. Only a trailing star expands the final token.
-func phrase(input string) (string, error) {
+// RU: Phrase экранирует операторы FTS5. Звёздочка в конце расширяет последнее слово.
+// EN: Phrase quotes FTS5 operators. Only a trailing star expands the final token.
+func Phrase(input string) (string, error) {
 	text := strings.TrimSpace(input)
 	prefix := strings.HasSuffix(text, "*")
 	text = strings.TrimSuffix(text, "*")
@@ -39,7 +39,7 @@ func statement(f Filter) (string, []any, error) {
 	query := "SELECT id,source,captured_at,object_hash,size,collection,observer_key,rights,schema_version FROM captures WHERE " + visible
 	var args []any
 	if f.Text != "" {
-		match, err := phrase(f.Text)
+		match, err := Phrase(f.Text)
 		if err != nil {
 			return "", nil, err
 		}

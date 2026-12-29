@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FurWolf catalog change v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["change", "proof"],
+  "$defs": {"id": {"type":"string","pattern":"^[0-9a-f]{64}$"}},
+  "properties": {
+    "change": {
+      "type":"object", "additionalProperties":false,
+      "required":["version","cursor","previous","capture","remove"],
+      "properties":{
+        "version":{"const":1},
+        "cursor":{"type":"integer","minimum":1,"maximum":9007199254740991},
+        "previous":{"type":"string"},
+        "capture":{"$ref":"#/$defs/id"},
+        "remove":{"type":"boolean"},
+        "bundle":{"type":"string","contentEncoding":"base64","minLength":1},
+        "excerpt":{"type":"string","pattern":"\\S"}
+      },
+      "allOf":[
+        {"if":{"properties":{"cursor":{"const":1}}},"then":{"properties":{"previous":{"const":""}}},"else":{"properties":{"previous":{"$ref":"#/$defs/id"}}}},
+        {"if":{"properties":{"remove":{"const":true}}},"then":{"not":{"anyOf":[{"required":["bundle"]},{"required":["excerpt"]}]}},"else":{"required":["bundle","excerpt"]}}
+      ]
+    },
+    "proof":{
+      "type":"object","additionalProperties":false,
+      "required":["version","captureId","kind","scope","observedAt","signer","signature"],
+      "properties":{
+        "version":{"const":1},"captureId":{"$ref":"#/$defs/id"},
+        "kind":{"const":"publication"},"scope":{"const":"catalog-v1"},
+        "observedAt":{"type":"string","format":"date-time"},
+        "signer":{"$ref":"#/$defs/id"},
+        "signature":{"type":"string","pattern":"^[0-9a-f]{128}$"}
+      }
+    }
+  }
+}
