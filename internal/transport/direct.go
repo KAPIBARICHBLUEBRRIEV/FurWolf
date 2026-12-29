@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -30,9 +31,15 @@ func (d Direct) Open(ctx context.Context, digest string) (io.ReadCloser, error) 
 // RU: requestLocal применяет одинаковые ограничения к прямой передаче и RPC.
 // EN: requestLocal applies the same limits to direct and RPC transfers.
 func requestLocal(req *http.Request) (io.ReadCloser, error) {
+	return requestPeer(req, nil)
+}
+
+// RU: requestPeer задаёт одинаковые ограничения для локальных и защищённых запросов.
+// EN: requestPeer enforces the same bounds on local and authenticated requests.
+func requestPeer(req *http.Request, cfg *tls.Config) (io.ReadCloser, error) {
 	client := http.Client{
 		Timeout:   15 * time.Second,
-		Transport: &http.Transport{DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 8192},
+		Transport: &http.Transport{TLSClientConfig: cfg, DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 8192},
 		// RU: Возвращаем первый ответ, исключая смену поставщика.
 		// EN: Return the first response to prevent switching providers.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

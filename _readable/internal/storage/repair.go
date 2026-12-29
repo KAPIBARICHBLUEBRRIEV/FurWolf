@@ -24,9 +24,9 @@ type Member struct {
 }
 
 type Report struct {
-	Verified, Restored, Full []string
-	Missing                  int
-	Waiting                  bool
+	Verified, Restored, Full, Unavailable []string
+	Missing                               int
+	Waiting                               bool
 }
 
 // RU: Один монитор обслуживает один снимок последовательными вызовами Tick.

@@ -20,6 +20,9 @@ var searchSQL string
 //go:embed 004_leases.sql
 var leasesSQL string
 
+//go:embed 005_deficits.sql
+var deficitsSQL string
+
 // RU: OpenObjects создаёт реестр при импорте. Чтение не создаёт новую базу.
 // EN: OpenObjects initializes the registry on import. Reads never create a database.
 func OpenObjects(root string, writable bool) (*sql.DB, error) {
@@ -41,7 +44,7 @@ func OpenObjects(root string, writable bool) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if writable {
-		if _, err = db.Exec(objectsSQL + "\n" + capturesSQL + "\n" + searchSQL + "\n" + leasesSQL); err != nil {
+		if _, err = db.Exec(objectsSQL + "\n" + capturesSQL + "\n" + searchSQL + "\n" + leasesSQL + "\n" + deficitsSQL); err != nil {
 			db.Close()
 			return nil, err
 		}
