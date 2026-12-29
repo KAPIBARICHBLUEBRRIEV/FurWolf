@@ -22,6 +22,12 @@ const version = "0.1.0-dev"
 // EN: run handles version independently of the profile. Profile or diagnostic failures return 1,
 // while invalid command syntax returns 2.
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "attest", "check", "read-trusted", "trust-key", "revoke-key":
+			return runTrust(args, os.Stdin, stdout, stderr)
+		}
+	}
 	if len(args) > 0 && args[0] == "search" {
 		return runSearch(args[1:], stdout, stderr)
 	}
@@ -116,7 +122,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
 	return 2
 }
 

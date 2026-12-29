@@ -90,3 +90,19 @@ func Save(root, source, path string, at time.Time) (Capture, error) {
 	}
 	return c, nil
 }
+
+// RU: ValidateLocal сверяет поля формата capture-v1 и пересчитывает ID перед обменом.
+// EN: ValidateLocal checks the capture-v1 fields and recomputes the ID before transfer.
+func (c Capture) ValidateLocal() error {
+	t, err := time.Parse(timestamp, c.Time)
+	if err != nil || t.Format(timestamp) != c.Time || c.Version != 1 || c.Collection != "local" || c.Observer != "" || c.Rights != "private" ||
+		strings.TrimSpace(c.Source) == "" || !utf8.ValidString(c.Source) || utf8.RuneCountInString(c.Source) > 4096 ||
+		c.Size < 0 || c.Size > 1<<53-1 || len(c.Hash) != 64 || strings.Trim(c.Hash, "0123456789abcdef") != "" {
+		return errors.New("invalid local capture")
+	}
+	id, err := c.identifier()
+	if err != nil || id != c.ID {
+		return errors.New("capture ID mismatch")
+	}
+	return nil
+}

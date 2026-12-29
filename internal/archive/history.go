@@ -84,14 +84,20 @@ func History(root, source, when string) ([]Capture, error) {
 // RU: Read разрешает точный ID снимка в проверенный объект. Дескриптор закрывает вызывающий код.
 // EN: Read resolves an exact capture ID to a verified object. The caller closes the handle.
 func Read(root, id string) (*os.File, error) {
-	db, err := catalog.OpenObjects(root, false)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	c, err := Decode(db.QueryRow(fields+"WHERE id=?", id))
+	c, err := Lookup(root, id)
 	if err != nil {
 		return nil, err
 	}
 	return store.Open(root, c.Hash)
+}
+
+// RU: Lookup возвращает проверенное описание без чтения файла.
+// EN: Lookup returns verified metadata without opening the stored bytes.
+func Lookup(root, id string) (Capture, error) {
+	db, err := catalog.OpenObjects(root, false)
+	if err != nil {
+		return Capture{}, err
+	}
+	defer db.Close()
+	return Decode(db.QueryRow(fields+"WHERE id=?", id))
 }

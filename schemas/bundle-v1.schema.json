@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FurWolf single-capture bundle v1",
+  "description": "One JCS record of at most 65536 bytes, including optional final LF or CRLF. Capture ID and scope must match the signed observation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version","capture","evidence"],
+  "properties": {
+    "version": {"const":1},
+    "capture": {"$ref":"capture-v1.schema.json"},
+    "evidence": {"$ref":"evidence-v1.schema.json"}
+  }
+}

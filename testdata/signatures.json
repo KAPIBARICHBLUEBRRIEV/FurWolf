@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "captureId": "abababababababababababababababababababababababababababababababab",
+  "kind": "observation",
+  "scope": "local",
+  "observedAt": "2026-01-02T03:04:05.000000000Z",
+  "signer": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+  "signature": "fc715dfd519496ce0aa6d1dd15609c7f61a9131ddcf5ec7813e329b59aa884b9e5cc10562a1f4dabd4d76b596d2a0e68ce428b3a905bf9abb47a514979813206"
+}
