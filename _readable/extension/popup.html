@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FurWolf · Архив</title>
+<link rel="stylesheet" href="popup.css">
+<script defer src="popup.js"></script>
+</head>
+<body>
+<header><strong>FurWolf</strong><span>Локальный архив</span></header>
+<main>
+<form id="form">
+<label for="query">Текст или точный адрес</label>
+<div class="row"><input id="query" required maxlength="1024" autocomplete="off" placeholder="Зелёный огонь"><button>Найти</button></div>
+</form>
+<div id="actions" class="row">
+<button id="history">История вкладки</button>
+<button id="save">Сохранить страницу</button>
+</div>
+<section id="confirm" hidden>
+<h2>Сохранить публичную копию?</h2>
+<p id="target"></p>
+<p>FurWolf заново загрузит этот адрес и прямые ресурсы сайта без cookies. Копия останется в локальном архиве.</p>
+<label><input type="checkbox" id="rights"> У меня есть разрешение на сохранение и распространение.</label>
+<div class="row"><button id="accept" disabled>Сохранить</button><button id="cancel">Отмена</button></div>
+</section>
+<p id="status" role="status">Введите фразу для поиска в архиве.</p>
+<div id="results"></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "furwolf.archive",
+  "description": "FurWolf archive",
+  "path": "ABSOLUTE_HOST_PATH",
+  "type": "stdio",
+  "allowed_extensions": ["furwolf@furwolf.local"]
+}
