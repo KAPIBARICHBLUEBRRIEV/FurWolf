@@ -13,6 +13,7 @@ import (
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/search"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/store"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/viewer"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/web"
 )
 
@@ -177,6 +178,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 // RU: main пропускает имя программы в аргументах и передаёт код завершения системе.
 // EN: main skips the executable name and passes the exit code to the operating system.
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--text-worker" {
+		os.Exit(viewer.Worker(os.Stdin, os.Stdout))
+	}
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 

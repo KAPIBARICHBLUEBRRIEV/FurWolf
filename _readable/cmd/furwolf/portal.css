@@ -32,3 +32,4 @@ pre{white-space:pre-wrap;word-break:break-word;font:inherit;max-height:24rem;ove
 @media(max-width:500px){.line{display:grid;grid-template-columns:1fr}header span{max-width:48%;text-align:right}.switch button{font-size:14px;padding:10px 14px}}
 #example{background:none;color:var(--mint);font-size:14px;padding:12px 0 0;text-align:left;text-decoration:underline;text-underline-offset:4px}
 .versions{margin-top:15px;border:1px solid #45605a;background:#14221f;color:var(--mint);font-size:14px}summary{cursor:pointer;color:var(--muted)}
+.preview{margin:15px 10px 0 0;font-size:14px}article section pre{padding:1rem;border-left:3px solid var(--mint);background:#0a1413;line-height:1.65;unicode-bidi:plaintext}

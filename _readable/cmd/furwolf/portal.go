@@ -87,7 +87,8 @@ func loadFeeds(path string) ([]federation.Subscription, error) {
 
 // RU: portalHandler обслуживает одну локальную вкладку по случайному пути и не принимает произвольных адресов узлов.
 // EN: portalHandler serves a random local path and never accepts arbitrary peer endpoints.
-func portalHandler(host, prefix, root string, feeds []federation.Subscription, budget int64, demo bool) http.Handler {
+func portalHandler(host, prefix, root string, feeds []federation.Subscription, budget int64, demo bool, port int) http.Handler {
+	preview := previews{root: root, port: port, slots: make(chan struct{}, 2)}
 	topics := []string{}
 	seen := map[string]bool{}
 	for _, f := range feeds {
@@ -121,9 +122,13 @@ func portalHandler(host, prefix, root string, feeds []federation.Subscription, b
 		case "GET " + prefix + "topics":
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]any{"topics": topics, "demo": demo})
-		case "POST " + prefix + "search":
+		case "POST " + prefix + "search", "POST " + prefix + "preview":
 			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
 				http.Error(w, "forbidden", 403)
+				return
+			}
+			if r.URL.Path == prefix+"preview" {
+				preview.serve(w, r)
 				return
 			}
 			var req struct {
@@ -143,6 +148,7 @@ func portalHandler(host, prefix, root string, feeds []federation.Subscription, b
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
+			preview.remember(result)
 			json.NewEncoder(w).Encode(result)
 		default:
 			http.NotFound(w, r)
@@ -158,8 +164,9 @@ func runPortal(args []string, out, diag io.Writer) int {
 	root := flags.String("dir", ".furwolf", "archive directory")
 	config := flags.String("feeds", "", "subscription JSON file")
 	demo := flags.Bool("demo", false, "temporary loopback catalog")
+	port := flags.Int("clamd", 0, "local clamd TCP port on 127.0.0.1 (0 disables scanning)")
 	budget := flags.Int64("budget", 32<<20, "catalog bytes per publisher and separate total text budget")
-	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *root == "" || *budget <= 0 || *budget == 1<<63-1 {
+	if err := flags.Parse(args); err != nil || *port < 0 || *port > 65535 || flags.NArg() != 0 || *root == "" || *budget <= 0 || *budget == 1<<63-1 {
 		return 2
 	}
 	feeds, err := loadFeeds(*config)
@@ -200,7 +207,7 @@ func runPortal(args []string, out, diag io.Writer) int {
 	var nonce [24]byte
 	rand.Read(nonce[:])
 	prefix := "/" + hex.EncodeToString(nonce[:]) + "/"
-	srv := http.Server{Handler: portalHandler(host, prefix, *root, feeds, *budget, *demo), ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := http.Server{Handler: portalHandler(host, prefix, *root, feeds, *budget, *demo, *port), ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 30 * time.Second}
 	fmt.Fprintf(out, "http://%s%s\n", host, prefix)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

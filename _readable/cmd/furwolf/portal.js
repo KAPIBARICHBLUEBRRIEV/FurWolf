@@ -69,6 +69,54 @@ function line(parent, tag, value) {
     return child;
 }
 
+// RU: Получаем текст по идентификатору снимка без перехода к исходному сайту.
+// EN: Request text by capture ID without visiting the archived origin.
+function addPreview(card, hit) {
+    const button = line(card, "button", "Открыть текст");
+    button.type = "button";
+    button.className = "preview";
+    const panel = document.createElement("section");
+    panel.setAttribute("aria-live", "polite");
+    card.append(panel);
+    // RU: При каждом открытии запрашиваем новый вердикт. Никогда не вставляем разметку.
+    // EN: Obtain a fresh verdict on every open. Never inject markup.
+    button.addEventListener("click", async function openText() {
+        if (panel.childElementCount) {
+            panel.replaceChildren();
+            button.textContent = "Открыть текст";
+            return;
+        }
+        button.disabled = true;
+        button.textContent = "Проверяем…";
+        try {
+            const response = await fetch("preview", {
+                method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ID: hit.id})
+            });
+            if (!response.ok) throw Error();
+            const {Verdict: verdict, Text: text} = await response.json();
+            if (verdict.Hash !== hit.objectHash) throw Error();
+            const labels = {
+                unchecked: "Антивирусная проверка отключена",
+                clean: "Известных угроз не обнаружено",
+                found: "Обнаружена угроза. Просмотр заблокирован",
+                error: "Ошибка сканера. Просмотр заблокирован",
+                timeout: "Время проверки истекло. Просмотр заблокирован"
+            };
+            line(panel, "p", labels[verdict.Status] || "Не проверено");
+            if (verdict.Engine) line(panel, "small", verdict.Engine + " · база " + verdict.Database + " · " + new Date(verdict.At).toLocaleString("ru-RU"));
+            if (["unchecked", "clean"].includes(verdict.Status)) {
+                line(panel, "pre", text || "Не удалось извлечь текст в пределах лимита.");
+            }
+        } catch {
+            line(panel, "p", "Копия недоступна. Повторите поиск и проверьте целостность архива.");
+        } finally {
+            button.textContent = "Закрыть";
+            button.disabled = false;
+        }
+    });
+}
+
 // RU: Отображаем версии, происхождение и непроверенные совпадения отдельно.
 // EN: Show revisions, provenance and unchecked candidates separately.
 function display(data) {
@@ -82,7 +130,7 @@ function display(data) {
     for (const hit of hits) {
         const card = document.createElement("article");
         line(card, "h2", hit.source);
-        const state = hit.VerifiedText ? "Текст проверен" : hit.Available ? "Есть местная копия" : "Запись каталога";
+        const state = hit.VerifiedText ? "Хеш текста совпал" : hit.Available ? "Есть местная копия" : "Запись каталога";
         line(card, "small", new Date(hit.capturedAtUTC).toLocaleString("ru-RU") + " · " + state);
         if (hit.Excerpt) line(card, "pre", hit.Excerpt);
         const details = document.createElement("details");
@@ -90,6 +138,10 @@ function display(data) {
         line(details, "p", "SHA-256 · " + hit.objectHash);
         for (const key of hit.Publishers || []) line(details, "p", "Издатель · " + key);
         card.append(details);
+        if (hit.Available || hit.VerifiedText) {
+            if (hit.size <= 2097152) addPreview(card, hit);
+            else line(card, "p", "Для просмотра нужен снимок до 2 МиБ.");
+        }
         if (/^https?:\/\//i.test(hit.source)) {
             const versions = line(card, "button", "Проверить версии по этому адресу");
             versions.className = "versions";

@@ -3,6 +3,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -13,6 +14,7 @@ from playwright.sync_api import sync_playwright
 # EN: Run the isolated demo and intercept internet navigation before any live request.
 def check(browser, address):
     page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(6000)
     external = []
 
     # RU: Разрешаем обращения только к адресу локального интерфейса.
@@ -40,12 +42,19 @@ def check(browser, address):
     assert page.is_checked("#deep")
     page.check("#deep")
     page.fill("#phrase", "зелёный огонь")
-    page.click("#submit")
+    with page.expect_response(address + "search") as search:
+        page.click("#submit")
+    assert "В тумане капитан" not in search.value.text()
+    page.click(".preview")
     page.wait_for_selector("text=В тумане капитан")
+    page.wait_for_selector("text=Антивирусная проверка отключена")
+    page.click(".preview")
+    assert page.locator("article section pre").count() == 0
     assert page.locator("article").count() == 1
     page.check("#remote")
     page.fill("#phrase", "в апреле")
     page.click("#submit")
+    page.click(".preview")
     page.wait_for_selector("text=Навигация возобновилась")
     page.uncheck("#feeds input")
     page.click("#submit")
@@ -61,6 +70,53 @@ def check(browser, address):
     print("portal: mobile, history, verified content, remote, topics, internet OK")
 
 
+# RU: Проверяем локальный активный документ в отдельном профиле с учётом всех запросов.
+# EN: Exercise an active local document in a fresh profile while tracking every request.
+def active_page(browser, binary):
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / "fixture.html"
+        source.write_text(
+            '<script>window.testRan=true</script><p>Тихая гавань</p>'
+            '<img src="https://invalid.example/image"><iframe src="/frame"></iframe>'
+            '<style>body{background:url(/leak)}</style><form>hidden-form</form>'
+            '&lt;img src="/escaped"&gt;', encoding="utf-8")
+        url = "https://archive.example/test"
+        subprocess.run([binary, "capture", url, source, directory], check=True, stdout=subprocess.PIPE)
+        with subprocess.Popen([binary, "portal", "-dir", directory], stdout=subprocess.PIPE, text=True) as proc:
+            try:
+                address = proc.stdout.readline().strip()
+                page = browser.new_page()
+                page.set_default_timeout(5000)
+                requests = []
+
+                # RU: Все обращения вне портала блокируются и учитываются.
+                # EN: Block and record any requests outside the portal.
+                def track(route):
+                    requests.append(route.request.url)
+                    if route.request.url.startswith(address):
+                        route.continue_()
+                    else:
+                        route.abort()
+
+                page.route("**/*", track)
+                page.goto(address)
+                page.wait_for_selector("text=Локальный профиль")
+                page.fill("#query", url)
+                page.click("#submit")
+                page.click(".preview")
+                page.wait_for_selector("article section pre")
+                text = page.locator("article section pre").inner_text()
+                assert "Тихая гавань" in text and '<img src="/escaped">' in text
+                assert "testRan" not in text and "hidden-form" not in text
+                assert page.evaluate("window.testRan === undefined")
+                assert not page.locator("article img,article iframe,article script,article form").count()
+                assert set(requests) == {address + path for path in ("", "portal.css", "portal.js", "topics", "search", "preview")}, requests
+                page.close()
+                print("preview: no active DOM or additional requests")
+            finally:
+                proc.terminate()
+
+
 if __name__ == "__main__":
     binary = str(Path(sys.argv[1]).resolve())
     with subprocess.Popen([binary, "portal", "-demo"], stdout=subprocess.PIPE, text=True) as proc:
@@ -70,6 +126,7 @@ if __name__ == "__main__":
             with sync_playwright() as pw:
                 chrome = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
                 check(chrome, url)
+                active_page(chrome, binary)
                 chrome.close()
         finally:
             if proc.poll() is None:
