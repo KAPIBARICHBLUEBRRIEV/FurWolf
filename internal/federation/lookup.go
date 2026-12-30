@@ -330,6 +330,10 @@ func Lookup(ctx context.Context, root string, q Query, subscriptions []Subscript
 				hits[c.ID] = h
 			}
 			h.Publishers = append(h.Publishers, pub)
+			if h.Observers == nil {
+				h.Observers = make(map[string]string)
+			}
+			h.Observers[pub] = b.Evidence.Signer
 			if h.Excerpt == "" {
 				h.Excerpt = p.Change.Excerpt
 			}

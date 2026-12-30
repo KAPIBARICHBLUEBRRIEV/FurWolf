@@ -1,8 +1,9 @@
-// RU: Адаптер Firefox обрабатывает ровно одну команду на процесс.
-// EN: The Firefox adapter handles exactly one command per process.
+// RU: Адаптер Firefox выделяет процесс для запроса и чтения найденных версий.
+// EN: The Firefox adapter scopes a process to one query and its previews.
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -22,12 +23,19 @@ import (
 const addon = "furwolf@furwolf.local"
 
 type request struct {
-	Op      string
-	Value   string
-	Origin  string
-	Consent bool
+	Op                 string
+	Value              string
+	Origin             string
+	Consent            bool
+	Deep, Remote, Demo bool
+	Phrase             string
 }
 type reply struct {
+	Sources     map[string]sourceInfo `json:"sources,omitempty"`
+	Incomplete  bool                  `json:"incomplete,omitempty"`
+	Unavailable int                   `json:"unavailable,omitempty"`
+	Unchecked   int                   `json:"unchecked,omitempty"`
+
 	Error     string          `json:"error,omitempty"`
 	Rows      []search.Result `json:"rows,omitempty"`
 	More      bool            `json:"more,omitempty"`
@@ -40,6 +48,9 @@ type reply struct {
 func dispatch(root string, r request) reply {
 	bad := reply{Error: "Некорректная команда или аргумент."}
 	if strings.TrimSpace(r.Value) == "" || len(r.Value) > 4096 || strings.ContainsRune(r.Value, 0) {
+		return bad
+	}
+	if r.Remote || r.Deep || r.Demo || r.Phrase != "" {
 		return bad
 	}
 	if r.Op != "save" && (r.Consent || r.Origin != "") {
@@ -96,14 +107,20 @@ func dispatch(root string, r request) reply {
 
 // RU: Проверяем длину до выделения памяти. Лишние поля и второй JSON запрещены.
 // EN: Validate length before allocation. Reject unknown fields and trailing JSON.
-func receive(in io.Reader, root string) reply {
+func receive(in io.Reader, root string) reply { return new(session).receive(in, root) }
+
+// RU: Ограничиваем жизнь временных текстов одним сетевым запросом.
+// EN: Scope temporary texts to one network search.
+func (s *session) receive(in io.Reader, root string) reply {
 	var n uint32
 	invalid := reply{Error: "Некорректное сообщение."}
 	if binary.Read(in, binary.NativeEndian, &n) != nil || n == 0 || n > 32768 {
+		s.hits = nil
 		return invalid
 	}
 	body := make([]byte, n)
 	if _, err := io.ReadFull(in, body); err != nil {
+		s.hits = nil
 		return invalid
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -111,6 +128,15 @@ func receive(in io.Reader, root string) reply {
 	var r request
 	if dec.Decode(&r) != nil || dec.Decode(new(any)) != io.EOF {
 		return invalid
+	}
+	if s.hits != nil {
+		if r.Op != "preview" {
+			return invalid
+		}
+		return s.preview(root, r.Value)
+	}
+	if r.Op == "network" {
+		return s.lookup(root, r)
 	}
 	return dispatch(root, r)
 }
@@ -147,7 +173,16 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	if send(os.Stdout, receive(os.Stdin, filepath.Join(filepath.Dir(exe), ".furwolf"))) != nil {
-		os.Exit(1)
+	root := filepath.Join(filepath.Dir(exe), ".furwolf")
+	var s session
+	input := bufio.NewReader(os.Stdin)
+	for {
+		if _, err := input.Peek(1); err != nil {
+			return
+		}
+		answer := s.receive(input, root)
+		if send(os.Stdout, answer) != nil || s.hits == nil {
+			return
+		}
 	}
 }

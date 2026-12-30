@@ -8,11 +8,27 @@
 <script defer src="popup.js"></script>
 </head>
 <body>
-<header><strong>FurWolf</strong><span>Локальный архив</span></header>
+<header><strong>FurWolf</strong><span id="scope">Локальный архив</span></header>
 <main>
+<nav aria-label="Источник поиска">
+<button id="local" aria-pressed="true">Архив</button>
+<button id="network" aria-pressed="false">Сеть FurWolf</button>
+<button id="internet" aria-pressed="false">Интернет</button>
+</nav>
 <form id="form">
 <label for="query">Текст или точный адрес</label>
-<div class="row"><input id="query" required maxlength="1024" autocomplete="off" placeholder="Зелёный огонь"><button>Найти</button></div>
+<div class="row"><input id="query" required maxlength="1024" autocomplete="off" placeholder="Зелёный огонь"><button id="submit">Найти</button></div>
+<div id="options" hidden>
+<div id="inside" hidden>
+<label for="phrase">Фраза внутри страницы</label>
+<input id="phrase" maxlength="1024" autocomplete="off" placeholder="Все версии">
+<label><input type="checkbox" id="deep"> Проверить полные тексты по хешу</label>
+</div>
+<label><input type="checkbox" id="remote"> Отправить запрос индексаторам</label>
+<label><input type="checkbox" id="demo"> Демо на этом компьютере</label>
+<button type="button" id="example">Пример · найти «зелёный огонь»</button>
+</div>
+<p id="notice" hidden></p>
 </form>
 <div id="actions" class="row">
 <button id="history">История вкладки</button>

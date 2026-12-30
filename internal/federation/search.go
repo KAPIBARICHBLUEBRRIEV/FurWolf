@@ -21,6 +21,7 @@ type Hit struct {
 	Local      bool
 	Available  bool
 	Publishers []string
+	Observers  map[string]string `json:"-"`
 }
 
 type Results struct {

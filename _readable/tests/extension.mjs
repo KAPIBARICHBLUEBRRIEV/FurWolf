@@ -17,11 +17,16 @@ assert.equal(manifest.incognito, "not_allowed");
 
 const elements = new Map();
 const sent = [];
+const opened = [];
 let tab = {id:4, url:"https://archive.example/news", cookie:"private"};
 const document = {
     // RU: Подставляем только нужные поля интерфейса. EN: Stub only required UI fields.
     getElementById(id) {
-        if (!elements.has(id)) elements.set(id, {
+        if (!elements.has(id)) elements.set(id, {id, value:"", checked:false,
+            // RU: Сохраняем атрибуты кнопок. EN: Keep button attributes.
+            setAttribute(name,value) { this[name]=value; },
+            // RU: Фокус в модели не нужен. EN: Focus is irrelevant here.
+            focus() {},
             // RU: В тесте нет карточек. EN: This test has no result cards.
             replaceChildren() {}
         });
@@ -30,6 +35,9 @@ const document = {
 };
 const browser = {
     tabs: {
+        // RU: Проверяем адрес новой вкладки без сетевого запроса.
+        // EN: Record the new tab URL without network traffic.
+        async create({url}) { opened.push(url); },
         // RU: Допускаем только запрос активной вкладки. EN: Permit active-tab queries only.
         async query(filter) {
             assert.equal(filter.currentWindow && filter.active, true);
@@ -64,4 +72,38 @@ assert.deepEqual(sent, [
     {op:"history",value:tab.url},
     {op:"save",value:tab.url,origin:"https://archive.example",consent:true}
 ]);
-console.log("Firefox messages and consent OK");
+// RU: Имитируем переключение кнопкой панели. EN: Simulate a source button click.
+function select(name) {
+    const currentTarget = elements.get(name);
+    currentTarget.onclick({currentTarget});
+}
+// RU: Отправляем форму без встроенной навигации. EN: Simulate a form submission.
+async function submit() {
+    await elements.get("form").onsubmit({
+        // RU: Перехода в модели нет. EN: No default navigation in the model.
+        preventDefault() {}
+    });
+}
+select("network");
+assert.equal(elements.get("query").value,"");
+elements.get("example").onclick();
+assert.equal(sent.length,2);
+elements.get("remote").checked = true;
+select("internet");
+assert.equal(elements.get("query").value,"");
+assert.equal(elements.get("phrase").value,"");
+assert.equal(elements.get("remote").checked,false);
+elements.get("query").value="поиск & проверка";
+await submit();
+assert.equal(new URL(opened[0]).searchParams.get("q"),"поиск & проверка");
+assert.equal(new URL(opened[0]).hostname,"duckduckgo.com");
+elements.get("query").value="https://archive.example/news";
+await submit();
+assert.equal(opened[1],"https://archive.example/news");
+elements.get("query").value="https://user@archive.example/news";
+await submit();
+assert.equal(opened.length,2);
+assert.equal(sent.length,2);
+select("local");
+assert.equal(elements.get("query").value,"");
+console.log("Firefox messages, route isolation and consent OK");

@@ -17,3 +17,13 @@ article button{margin-top:12px}
 pre{white-space:pre-wrap;font:inherit;unicode-bidi:plaintext;max-height:280px;overflow:auto}
 summary{cursor:pointer;color:#a1dbca;margin-top:10px}
 [hidden]{display:none!important}
+nav{display:flex;gap:4px;padding:4px;margin-bottom:16px;border-radius:13px;background:#071311}
+nav button{flex:1;white-space:nowrap;border:none;padding:9px 5px}
+nav button[aria-pressed=false]{background:transparent;color:#b2ccc3}
+#options{margin-top:12px}
+#options label{display:block;font-size:14px;margin:8px 0}
+#phrase{width:100%}
+#example{background:none;padding:3px 0;color:#91ebc2;border:none;text-decoration:underline}
+#notice{color:#d3e0db;border-left:2px solid #68ab91;padding-left:10px;font-size:13px}
+#remote:checked{accent-color:#efb871}
+article .origin{font-size:13px;color:#91ebc2;margin-bottom:0}

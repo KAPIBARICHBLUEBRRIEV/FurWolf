@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "FurWolf",
-  "version": "0.10.1",
-  "description": "Поиск и чтение локального архива FurWolf",
+  "version": "0.10.2",
+  "description": "Поиск в архиве, каталогах FurWolf и интернете",
   "browser_specific_settings": {"gecko": {"id": "furwolf@furwolf.local"}},
   "incognito": "not_allowed",
   "permissions": ["activeTab", "contextMenus", "nativeMessaging"],
