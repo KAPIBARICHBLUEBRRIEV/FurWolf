@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/archive"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/backup"
 )
 
 const origin = "https://archive.example"
@@ -95,6 +96,15 @@ func TestOfflineWeb(t *testing.T) {
 		t.Fatal(err)
 	}
 	server.Close()
+	snapshot := filepath.Join(t.TempDir(), "web.zip")
+	sum, err := backup.Save(root, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root = filepath.Join(t.TempDir(), "restored")
+	if err = backup.Restore(snapshot, sum, root); err != nil {
+		t.Fatal(err)
+	}
 	history, err := archive.History(root, article, "")
 	if err != nil || len(history) != 2 || history[1].ID != first.ID {
 		t.Fatal(history, err)
