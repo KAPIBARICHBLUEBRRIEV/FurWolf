@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -65,20 +68,36 @@ func (l listener) Accept() (net.Conn, error) {
 
 type node struct {
 	server  *http.Server
+	edge    *boundary
+	mux     *http.ServeMux
 	session transport.Session
 	done    chan int64
 }
 
 // RU: Публикуем только выбранные тестовые объекты через взаимный TLS на обратной петле.
 // EN: Serve only the selected fixtures over mutual TLS on loopback.
-func serve(root string, objects map[string]bool, client tls.Certificate) (node, error) {
+func serve(root string, objects map[string]bool, clients []tls.Certificate, pilot bool) (node, error) {
 	server, err := feeds.DemoCert()
 	if err != nil {
 		return node{}, err
 	}
-	cfg, err := transport.TLSFor(server, client.Leaf)
+	cfg, err := transport.TLSFor(server, clients[0].Leaf)
 	if err != nil {
 		return node{}, err
+	}
+	cfg.ClientCAs = x509.NewCertPool()
+	for _, client := range clients {
+		cfg.ClientCAs.AddCert(client.Leaf)
+	}
+	// RU: После штатной проверки TLS допускаем только точные сертификаты участников.
+	// EN: After normal TLS validation, admit only exact participant leaf certificates.
+	cfg.VerifyConnection = func(s tls.ConnectionState) error {
+		for _, client := range clients {
+			if len(s.PeerCertificates) == 1 && bytes.Equal(s.PeerCertificates[0].Raw, client.Leaf.Raw) {
+				return nil
+			}
+		}
+		return errors.New("unknown reader")
 	}
 	mux := http.NewServeMux()
 	for hash := range objects {
@@ -88,8 +107,17 @@ func serve(root string, objects map[string]bool, client tls.Certificate) (node, 
 	if err != nil {
 		return node{}, err
 	}
-	n := node{server: transport.ReplicaServer(cfg, mux), done: make(chan int64, 1)}
-	n.session = transport.Session{Local: client, Peer: transport.Peer{Certificate: server.Leaf, Address: netip.MustParseAddrPort(ln.Addr().String())}}
+	n := node{mux: mux, server: transport.ReplicaServer(cfg, mux), done: make(chan int64, 512)}
+	address := ln.Addr()
+	if pilot {
+		n.edge, err = startBoundary(address)
+		if err != nil {
+			ln.Close()
+			return node{}, err
+		}
+		address = n.edge.Addr()
+	}
+	n.session = transport.Session{Local: clients[0], Peer: transport.Peer{Certificate: server.Leaf, Address: netip.MustParseAddrPort(address.String())}}
 	go n.server.ServeTLS(listener{ln, n.done}, "", "")
 	return n, nil
 }
