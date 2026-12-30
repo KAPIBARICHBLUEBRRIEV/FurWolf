@@ -395,6 +395,13 @@ func run(path string, pilot bool) error {
 func main() {
 	path := "bench/workload.json"
 	args := os.Args[1:]
+	if len(args) > 0 && (args[0] == "--role" || args[0] == "--merge" || args[0] == "--rehearse") {
+		if err := operatorCommand(args); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	pilot := len(args) > 0 && args[0] == "--pilot"
 	if pilot {
 		args = args[1:]

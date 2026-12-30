@@ -175,6 +175,9 @@
 |---|---|
 | `bench/workload.json` | Воспроизводимая нагрузка с популярными и редкими документами |
 | `cmd/furwolf-bench/main.go` | Сбор измерений по режимам и расчёт экономии |
+| `cmd/furwolf-bench/operator.go` | Репетиция A, B, C, остановка и объединение отчётов |
+| `cmd/furwolf-bench/operator_test.go` | Контроль выдачи после отключения, отказов и состава сводки |
+| `deploy/windows/Start-rehearsal.cmd` | Запуск трёх локальных процессов Windows |
 | `docs/pilot-protocol.md` | Роли, схема отчёта и опыт с каталогами |
 | `cmd/furwolf-bench/boundary.go` | Потоки ретранслятора, счётчики фаз и показания интерфейса |
 | `cmd/furwolf-bench/discovery.go` | Подписки, выбор реплик, контрольный повтор и проверка байтов |
