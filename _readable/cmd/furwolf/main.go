@@ -55,7 +55,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) > 0 {
 		switch args[0] {
-		case "update-init", "update-check":
+		case "update-init", "update-check", "update-status", "update-rotate", "update-recover":
 			return runUpdate(args, stdout, stderr)
 		case "backup", "restore", "withdraw", "apply-withdraw":
 			return recovery(args, os.Stdin, stdout, stderr)
@@ -175,7 +175,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf update-init ROOT SHA256 | furwolf update-check REPO | furwolf backup ZIP [DIR] | furwolf restore ZIP SHA256 NEW_DIR | furwolf withdraw ID FILE [DIR] | furwolf apply-withdraw PUBLISHER FILE [DIR] | furwolf web-save --consent ORIGIN URL [DIR] | furwolf web-export ID FILE [DIR] | furwolf portal [OPTIONS] | furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf update-init ROOT SHA256 | furwolf update-check REPO | furwolf update-status | furwolf update-rotate REPO | furwolf update-recover OLD_SHA256 ROOT NEW_SHA256 | furwolf backup ZIP [DIR] | furwolf restore ZIP SHA256 NEW_DIR | furwolf withdraw ID FILE [DIR] | furwolf apply-withdraw PUBLISHER FILE [DIR] | furwolf web-save --consent ORIGIN URL [DIR] | furwolf web-export ID FILE [DIR] | furwolf portal [OPTIONS] | furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
 	return 2
 }
 

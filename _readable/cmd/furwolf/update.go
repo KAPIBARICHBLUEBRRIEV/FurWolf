@@ -25,6 +25,22 @@ func runUpdate(args []string, out, diag io.Writer) int {
 		if err == nil {
 			fmt.Fprintln(out, "TUF root pinned")
 		}
+	case args[0] == "update-status" && len(args) == 1:
+		var status update.Status
+		status, err = update.Inspect(state)
+		if err == nil {
+			err = json.NewEncoder(out).Encode(status)
+		}
+	case args[0] == "update-rotate" && len(args) == 2 && args[1] != "":
+		err = update.Rotate(state, args[1])
+		if err == nil {
+			fmt.Fprintln(out, "TUF root chain checked")
+		}
+	case args[0] == "update-recover" && len(args) == 4:
+		err = update.Recover(state, args[1], args[2], args[3])
+		if err == nil {
+			fmt.Fprintln(out, "TUF root replaced")
+		}
 	case args[0] == "update-check" && len(args) == 2 && args[1] != "":
 		var result update.Result
 		result, err = update.Check(state, args[1])

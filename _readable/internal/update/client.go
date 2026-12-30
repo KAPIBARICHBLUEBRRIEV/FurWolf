@@ -27,7 +27,7 @@ import (
 const base = "https://offline.invalid/"
 const target = "FurWolf.zip"
 const limit = 128 << 20
-const Installed = 113
+const Installed = 114
 
 var ErrRollback = errors.New("release is older than the accepted floor or reuses a release number")
 var filename = regexp.MustCompile(`^([1-9][0-9]*\.)?(root|snapshot|targets|timestamp)\.json$`)
@@ -114,24 +114,9 @@ func open(state string) (*sql.DB, error) {
 // RU: Доверенный SHA-256 поступает независимо от репозитория. Повторная инициализация запрещена.
 // EN: Pin an independently obtained digest. Never reinitialize existing state.
 func Init(state, path, pin string) error {
-	parent, err := os.OpenRoot(filepath.Dir(path))
+	data, err := pinned(path, pin)
 	if err != nil {
 		return err
-	}
-	defer parent.Close()
-	data, err := read(parent, filepath.Base(path), 512000)
-	if err != nil {
-		return err
-	}
-	if fmt.Sprintf("%x", sha256.Sum256(data)) != pin {
-		return errors.New("root fingerprint mismatch")
-	}
-	trusted, err := trustedmetadata.New(data)
-	if err != nil {
-		return err
-	}
-	if trusted.Root.Signed.IsExpired(time.Now()) {
-		return errors.New("expired initial root")
 	}
 	if err = os.Mkdir(state, 0700); err != nil {
 		return err
@@ -185,6 +170,9 @@ func Check(state, repo string) (Result, error) {
 		return Result{}, err
 	}
 	defer dir.Close()
+	if err = rotate(state, dir); err != nil {
+		return Result{}, err
+	}
 	db, err := open(state)
 	if err != nil {
 		return Result{}, err
@@ -211,7 +199,7 @@ func Check(state, repo string) (Result, error) {
 	}
 	cfg.Fetcher = directory{dir}
 	cfg.MetadataStore = store
-	cfg.MaxRootRotations = 32
+	cfg.MaxRootRotations = 0
 	client, err := updater.New(cfg)
 	if err != nil {
 		return Result{}, err
@@ -247,4 +235,29 @@ func Check(state, repo string) (Result, error) {
 		return Result{}, err
 	}
 	return Result{custom.Release, sum, item.Length}, nil
+}
+
+// RU: Проверяем отпечаток, самоподпись и срок действия внешнего корня.
+// EN: Verify the fingerprint, self-signature and lifetime of an external root.
+func pinned(path, pin string) ([]byte, error) {
+	parent, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	defer parent.Close()
+	data, err := read(parent, filepath.Base(path), 512000)
+	if err != nil {
+		return nil, err
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(data)) != pin {
+		return nil, errors.New("root fingerprint mismatch")
+	}
+	trusted, err := trustedmetadata.New(data)
+	if err != nil {
+		return nil, err
+	}
+	if trusted.Root.Signed.IsExpired(time.Now()) {
+		return nil, errors.New("expired pinned root")
+	}
+	return data, nil
 }

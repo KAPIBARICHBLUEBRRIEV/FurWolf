@@ -142,15 +142,15 @@ func TestUpdate(t *testing.T) {
 		t.Log(label, result.Release, err)
 		return err
 	}
-	keys.publish(t, repo, 1, 114, past, "test")
+	keys.publish(t, repo, 1, 115, past, "test")
 	check("expired", false)
 	other, _ := newRoot(t, t.TempDir())
 	signer := keys["targets"]
 	keys["targets"] = other["targets"]
-	keys.publish(t, repo, 1, 114, future, "test")
+	keys.publish(t, repo, 1, 115, future, "test")
 	check("foreign signer", false)
 	keys["targets"] = signer
-	keys.publish(t, repo, 2, 115, future, "test")
+	keys.publish(t, repo, 2, 116, future, "test")
 	path := filepath.Join(repo, "FurWolf.zip")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -161,19 +161,145 @@ func TestUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("modified", false)
-	keys.publish(t, repo, 1, 114, future, "good")
+	keys.publish(t, repo, 1, 115, future, "good")
 	check("valid", true)
 	check("same bytes", true)
-	keys.publish(t, repo, 2, 114, future, "different")
+	keys.publish(t, repo, 2, 115, future, "different")
 	if !errors.Is(check("reused", false), update.ErrRollback) {
 		t.Fatal("wrong error")
 	}
-	keys.publish(t, repo, 2, 115, future, "new")
+	keys.publish(t, repo, 2, 116, future, "new")
 	check("new release", true)
-	keys.publish(t, repo, 1, 114, future, "good")
+	keys.publish(t, repo, 1, 115, future, "good")
 	check("old metadata", false)
-	keys.publish(t, repo, 3, 114, future, "good")
+	keys.publish(t, repo, 3, 115, future, "good")
 	if !errors.Is(check("old release with fresh metadata", false), update.ErrRollback) {
 		t.Fatal("wrong error")
 	}
+}
+
+// RU: Собираем очередной корень с заданным набором подписей и возвращаем отпечаток файла.
+// EN: Build the next root with the selected signers and return its file fingerprint.
+func writeRoot(t *testing.T, source, path string, version int64, signers ...releaseKeys) string {
+	t.Helper()
+	root, err := metadata.Root().FromFile(filepath.Join(source, "root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root.Signed.Version = version
+	root.ClearSignatures()
+	for _, keys := range signers {
+		if _, err = root.Sign(keys["root"]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, err := root.ToBytes(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
+}
+
+// RU: Два независимых клиента меняют ключи штатно и после имитации компрометации.
+// EN: Exercise normal rollover and simulated compromise on two independent clients.
+func TestUpdateRotation(t *testing.T) {
+	repo, source := t.TempDir(), t.TempDir()
+	old, pin := newRoot(t, repo)
+	next, _ := newRoot(t, source)
+	a, b := filepath.Join(t.TempDir(), "a"), filepath.Join(t.TempDir(), "b")
+	future := time.Now().Add(time.Hour)
+	old.publish(t, repo, 8, 116, future, "previous")
+	for _, state := range []string{a, b} {
+		if err := update.Init(state, filepath.Join(repo, "root.json"), pin); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := update.Check(state, repo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(repo, "2.root.json")
+	for _, single := range []releaseKeys{old, next} {
+		writeRoot(t, source, path, 2, single)
+		if update.Rotate(a, repo) == nil {
+			t.Fatal("accepted single signature")
+		}
+	}
+	wrong := writeRoot(t, source, path, 1, next)
+	if update.Recover(b, pin, path, wrong) == nil {
+		t.Fatal("same root version")
+	}
+	reused := writeRoot(t, repo, path, 2, old)
+	if update.Recover(b, pin, path, reused) == nil {
+		t.Fatal("old key reused")
+	}
+	fresh := writeRoot(t, source, path, 2, next)
+	if update.Recover(b, "wrong", path, fresh) == nil || update.Recover(b, pin, path, "wrong") == nil {
+		t.Fatal("bad pin")
+	}
+	if err := update.Recover(b, pin, path, fresh); err != nil {
+		t.Fatal(err)
+	}
+	both := writeRoot(t, source, path, 2, old, next)
+	next.publish(t, repo, 9, 117, future, "new")
+	if err := os.WriteFile(filepath.Join(repo, "FurWolf.zip"), []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := update.Check(a, repo); err == nil {
+		t.Fatal("broken package")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	for state, want := range map[string]string{a: both, b: fresh} {
+		status, err := update.Inspect(state)
+		if err != nil || status.Fingerprint != want || status.Version != 2 || status.Floor != 116 {
+			t.Fatal(status, err)
+		}
+		old.publish(t, repo, 10, 117, future, "obsolete")
+		if _, err = update.Check(state, repo); err == nil {
+			t.Fatal("retired signer")
+		}
+	}
+	next.publish(t, repo, 1, 116, future, "previous")
+	if _, err := update.Check(b, repo); !errors.Is(err, update.ErrRollback) {
+		t.Fatal("recovery floor", err)
+	}
+	next.publish(t, repo, 11, 117, future, "new")
+	for _, state := range []string{a, b} {
+		if _, err := update.Check(state, repo); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// RU: По явному запросу готовим одноразовые каталоги для двух машин без экспорта закрытых ключей.
+// EN: On request, export disposable two-machine fixtures without writing private keys.
+func TestUpdateLab(t *testing.T) {
+	base := os.Getenv("FURWOLF_UPDATE_LAB")
+	if base == "" {
+		t.Skip("set FURWOLF_UPDATE_LAB to a new directory")
+	}
+	if err := os.Mkdir(base, 0700); err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(base, "initial")
+	normal := filepath.Join(base, "rotation")
+	rescue := filepath.Join(base, "recovery")
+	for _, dir := range []string{first, normal, rescue} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, pin := newRoot(t, first)
+	source := t.TempDir()
+	next, _ := newRoot(t, source)
+	writeRoot(t, source, filepath.Join(normal, "2.root.json"), 2, old, next)
+	emergency := writeRoot(t, source, filepath.Join(rescue, "root.json"), 2, next)
+	expires := time.Now().Add(time.Hour)
+	old.publish(t, first, 1, update.Installed+1, expires, "Initial lab package")
+	next.publish(t, normal, 2, update.Installed+2, expires, "Rotated lab package")
+	t.Logf("initial=%s recovery=%s expires=%s", pin, emergency, expires.UTC().Format(time.RFC3339))
 }
