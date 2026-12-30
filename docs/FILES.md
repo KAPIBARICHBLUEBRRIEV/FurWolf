@@ -131,9 +131,9 @@
 |---|---|
 | `internal/web/policy.go` | Права публикации, разрешённые источники и правила HTTP |
 | `internal/web/fetch.go` | Изолированный загрузчик, проверка адресов, переходов и лимитов |
-| `internal/web/revalidate.go` | Валидаторы, Vary и обработка 304 |
-| `internal/web/wacz.go` | Запись WARC и упаковка WACZ |
-| `tests/web_test.go` | Матрица HTTP, даты, приватные ответы и проверка экспорта |
+| `internal/web/revalidate.go` | Last-Modified, проверка 304, связь снимка с объектом WACZ и экспорт |
+| `internal/web/wacz.go` | Запись ответов WARC, построение индекса CDXJ и упаковка WACZ |
+| `internal/web/web_test.go` | Матрица HTTP, даты, приватные ответы и проверка экспорта |
 
 ## 09 · Безопасная выдача
 

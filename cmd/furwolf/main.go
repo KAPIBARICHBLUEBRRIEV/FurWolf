@@ -13,6 +13,7 @@ import (
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/catalog"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/search"
 	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/store"
+	"github.com/KAPIBARICHBLUEBRRIEV/FurWolf/internal/web"
 )
 
 const version = "0.1.0-dev"
@@ -22,6 +23,32 @@ const version = "0.1.0-dev"
 // EN: run handles version independently of the profile. Profile or diagnostic failures return 1,
 // while invalid command syntax returns 2.
 func run(args []string, stdout, stderr io.Writer) int {
+	saveWeb := (len(args) == 4 || len(args) == 5) && args[0] == "web-save" && args[1] == "--consent"
+	exportWeb := (len(args) == 3 || len(args) == 4) && args[0] == "web-export"
+	if saveWeb || exportWeb {
+		root := ".furwolf"
+		if saveWeb && len(args) == 5 || exportWeb && len(args) == 4 {
+			root = args[len(args)-1]
+		}
+		if root == "" {
+			return 2
+		}
+		var err error
+		if saveWeb {
+			var result web.Result
+			result, err = web.Save(root, args[2], args[3], true)
+			if err == nil {
+				err = json.NewEncoder(stdout).Encode(result)
+			}
+		} else {
+			err = web.Export(root, args[1], args[2])
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "furwolf:", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "portal" {
 		return runPortal(args[1:], stdout, stderr)
 	}
@@ -143,7 +170,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	fmt.Fprintln(stderr, "Usage: furwolf portal [OPTIONS] | furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
+	fmt.Fprintln(stderr, "Usage: furwolf web-save --consent ORIGIN URL [DIR] | furwolf web-export ID FILE [DIR] | furwolf portal [OPTIONS] | furwolf version | furwolf profile [FILE] | furwolf doctor | furwolf put FILE [DIR] | furwolf get SHA256 [DIR] | furwolf verify SHA256 [DIR] | furwolf reconcile [DIR] | furwolf usage [DIR [KUBO_DIR]] | furwolf capture SOURCE FILE [DIR] | furwolf history SOURCE [DIR] | furwolf at SOURCE DATE [DIR] | furwolf read ID [DIR] | furwolf search [OPTIONS] [TEXT] | furwolf reindex [DIR] | furwolf attest --allow-private ID [DIR] | furwolf check ID [DIR] | furwolf read-trusted ID [DIR] | furwolf trust-key KEY KIND SCOPE [DIR] | furwolf revoke-key KEY KIND SCOPE [DIR]")
 	return 2
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -61,6 +62,15 @@ func Save(root, source, path string, at time.Time) (Capture, error) {
 	}
 	if !info.Mode().IsRegular() {
 		return Capture{}, errors.New("expected a regular file")
+	}
+	return SaveReader(root, source, file, at)
+}
+
+// RU: Импортирует проверенный поток без промежуточного файла.
+// EN: Import a validated stream without an intermediate file.
+func SaveReader(root, source string, file io.Reader, at time.Time) (Capture, error) {
+	if strings.TrimSpace(source) == "" || !utf8.ValidString(source) || utf8.RuneCountInString(source) > 4096 {
+		return Capture{}, errors.New("invalid source label")
 	}
 	hash, err := store.Put(root, file)
 	if err != nil {
