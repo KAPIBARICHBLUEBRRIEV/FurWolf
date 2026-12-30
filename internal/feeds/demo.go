@@ -23,9 +23,9 @@ import (
 
 const DemoURL = "https://archive.example/lighthouse"
 
-// RU: demoCert создаёт одноразовую пару для взаимного TLS на локальном интерфейсе.
-// EN: demoCert creates an ephemeral mutual TLS identity for loopback only.
-func demoCert() (tls.Certificate, error) {
+// RU: DemoCert создаёт одноразовую пару для взаимного TLS на локальном интерфейсе.
+// EN: DemoCert creates an ephemeral mutual TLS identity for loopback only.
+func DemoCert() (tls.Certificate, error) {
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return tls.Certificate{}, err
@@ -50,11 +50,11 @@ func Demo(dir, readerRoot string) (federation.Subscription, *http.Server, error)
 			return sub, nil, err
 		}
 	}
-	server, err := demoCert()
+	server, err := DemoCert()
 	if err != nil {
 		return sub, nil, err
 	}
-	client, err := demoCert()
+	client, err := DemoCert()
 	if err != nil {
 		return sub, nil, err
 	}

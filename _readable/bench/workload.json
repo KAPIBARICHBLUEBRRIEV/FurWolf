@@ -1,0 +1,6 @@
+{
+  "bytesPerDocument": 131072,
+  "documentsPerReader": 10,
+  "readers": 3,
+  "sharedDocuments": [10, 1]
+}
