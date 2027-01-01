@@ -175,6 +175,10 @@
 |---|---|
 | `bench/workload.json` | Воспроизводимая нагрузка с популярными и редкими документами |
 | `cmd/furwolf-bench/main.go` | Сбор измерений по режимам и расчёт экономии |
+| `cmd/furwolf-bench/beacon.go` | Объявления UDP и поиск в выбранной сети |
+| `cmd/furwolf-bench/profiles.go` | Перечень сохранённых загрузок и проверка перед открытием |
+| `cmd/furwolf-bench/activity.go` | Счётчики TLS и HTTP, локальная история обращений |
+| `cmd/furwolf-bench/network_test.go` | Проверки адресов, целостности и приватности выгрузки |
 | `cmd/furwolf-bench/lan.go` | Выбор адреса, выдача приглашения и допуск по коду |
 | `cmd/furwolf-bench/center.go` | Управление сеансом, изолированный гостевой порт и отчёт |
 | `cmd/furwolf-bench/center.html` | Встроенная панель оператора без внешних ресурсов |

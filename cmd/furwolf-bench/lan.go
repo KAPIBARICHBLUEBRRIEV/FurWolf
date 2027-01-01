@@ -31,6 +31,8 @@ type invitation struct {
 	Info    contact
 }
 type hostNode struct {
+	activity *activity
+	remote   string
 	mu       sync.Mutex
 	pending  *x509.Certificate
 	approved *tls.Config
@@ -136,6 +138,7 @@ func (h *hostNode) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.pending = leaf
+	h.remote = r.RemoteAddr
 	w.WriteHeader(204)
 }
 
@@ -150,11 +153,15 @@ func (h *hostNode) protect(mux *http.ServeMux) http.Handler {
 			return
 		}
 		h.mu.Lock()
+		log := h.activity
 		ok := h.approved != nil && r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.PeerCertificates) == 1 && bytes.Equal(h.pending.Raw, r.TLS.PeerCertificates[0].Raw)
 		h.mu.Unlock()
 		if !ok {
 			w.WriteHeader(403)
 			return
+		}
+		if log != nil {
+			log.record(r.RemoteAddr, false)
 		}
 		mux.ServeHTTP(w, r)
 	})

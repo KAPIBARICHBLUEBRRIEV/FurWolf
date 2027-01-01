@@ -32,6 +32,9 @@ var centerHTML string
 var panel = template.Must(template.New("center").Parse(centerHTML))
 
 type center struct {
+	activity                                      activity
+	silence                                       func()
+	nearby                                        map[string]candidate
 	mu                                            sync.Mutex
 	address, key, folder, profile, selected, note string
 	copies                                        []archive.Capture
@@ -42,11 +45,19 @@ type center struct {
 	diag                                          diagnostic
 }
 type diagnostic struct {
-	Version                                 string
-	Hosted, Paired, Received, MobileStarted bool
-	Verified, PayloadBytes, Failures        int
+	Restored                                                 bool
+	Searches, Announcements, Found, PeerRequests, GuestReads int
+	DownloadMS                                               int64
+	Version                                                  string
+	Hosted, Paired, Received, MobileStarted                  bool
+	Verified, PayloadBytes, Failures                         int
 }
 type view struct {
+	Profiles                             []savedProfile
+	Visits                               []visit
+	Nearby                               map[string]candidate
+	Remote                               string
+	Advertising                          bool
 	Key, IP, Note, Code, Link            string
 	Networks                             map[string]string
 	Hosting, Approved, Joining, Received bool
@@ -117,10 +128,11 @@ func (c *center) startMobile(ip string) error {
 			http.NotFound(w, r)
 			return
 		}
+		c.activity.record(r.RemoteAddr, true)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		fmt.Fprintf(w, "FurWolf · 11.6\n\n%s\n%s", data[0], data[1])
+		fmt.Fprintf(w, "FurWolf · 11.6.1\n\n%s\n%s", data[0], data[1])
 	})
 	c.mobile = transport.ReplicaServer(nil, handler)
 	c.mobile.MaxHeaderBytes = 8192
@@ -132,6 +144,11 @@ func (c *center) startMobile(ip string) error {
 // RU: Закрываем сетевые порты, сохраняя возможность проверить полученные копии локально.
 // EN: Close exposed ports but retain local access to the verified copies.
 func (c *center) stop() {
+	c.nearby = nil
+	if c.silence != nil {
+		c.silence()
+		c.silence = nil
+	}
 	if c.host != nil {
 		c.host.server.Close()
 		c.host = nil
@@ -151,6 +168,7 @@ func (c *center) download(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	start := time.Now()
 	var outcome receipt
 	copies, err := fetchEditions(ctx, root, c.reader.invite.Info, c.reader.session, &outcome)
 	if err != nil {
@@ -158,6 +176,7 @@ func (c *center) download(ctx context.Context) error {
 		return fmt.Errorf("Проверьте разрешение на первом ПК и доступность издателя. %w", err)
 	}
 	c.profile, c.copies = root, copies
+	c.diag.DownloadMS = time.Since(start).Milliseconds()
 	c.diag.Received = true
 	c.diag.Verified = outcome.Verified
 	c.diag.PayloadBytes = outcome.Bytes
@@ -172,7 +191,7 @@ func (c *center) action(r *http.Request) error {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	op := r.FormValue("op")
-	if op == "host" || op == "mobile" {
+	if op == "host" || op == "mobile" || op == "search" {
 		ip := r.FormValue("ip")
 		if _, ok := interfaces()[ip]; !ok {
 			return errors.New("Сетевой интерфейс недоступен.")
@@ -180,6 +199,49 @@ func (c *center) action(r *http.Request) error {
 		c.selected = ip
 	}
 	switch op {
+	case "restore":
+		return c.restore(r.FormValue("profile"))
+	case "advertise":
+		if c.host == nil || c.silence != nil || c.host.approved != nil {
+			break
+		}
+		cancel, err := advertise(c.host.invite)
+		if err != nil {
+			return err
+		}
+		c.silence = cancel
+		c.diag.Announcements++
+		c.note = "Приглашение передаётся в выбранную сеть. На втором ПК запустите поиск."
+		return nil
+	case "quiet":
+		if c.silence != nil {
+			c.silence()
+			c.silence = nil
+		}
+		c.note = "Объявления остановлены. Файл приглашения по-прежнему действует."
+		return nil
+	case "search":
+		if c.host != nil || c.reader != nil || c.mobile != nil {
+			break
+		}
+		c.diag.Searches++
+		results, err := findHosts(c.selected)
+		c.nearby = results
+		if err != nil {
+			return err
+		}
+		c.diag.Found += len(results)
+		c.note = fmt.Sprintf("Найдено издателей — %d. Если список пуст, проверьте интерфейс и объявления или используйте файл.", len(results))
+		return nil
+	case "select":
+		if c.host != nil || c.reader != nil || c.mobile != nil {
+			break
+		}
+		peer, ok := c.nearby[r.FormValue("peer")]
+		if !ok || !time.Now().Before(peer.expires) {
+			return errors.New("Обновите поиск узлов.")
+		}
+		return c.connect(ctx, peer.raw)
 	case "host":
 		if c.host != nil || c.reader != nil {
 			break
@@ -195,13 +257,20 @@ func (c *center) action(r *http.Request) error {
 			}
 			c.profile, c.copies = root, copies
 		}
+		if _, err := texts(c.profile, c.copies); err != nil {
+			return errors.New("Раздача отменена. Повреждённая копия не прошла проверку.")
+		}
 		h, err := hostEditions(c.selected, c.profile, c.copies)
 		if err != nil {
 			return err
 		}
+		h.mu.Lock()
+		h.activity = &c.activity
+		h.mu.Unlock()
+		c.nearby = nil
 		c.host = h
 		c.diag.Hosted = true
-		c.note = "Приглашение готово. Передайте файл на второй компьютер."
+		c.note = "Приглашение готово. Включите объявления или передайте файл."
 		return nil
 	case "approve":
 		if c.host == nil {
@@ -209,6 +278,10 @@ func (c *center) action(r *http.Request) error {
 		}
 		if err := c.host.approve(r.FormValue("code")); err != nil {
 			return err
+		}
+		if c.silence != nil {
+			c.silence()
+			c.silence = nil
 		}
 		c.diag.Paired = true
 		c.note = "Соединение разрешено. На втором ПК нажмите «Получить редакции»."
@@ -226,13 +299,7 @@ func (c *center) action(r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		reader, err := enroll(ctx, raw)
-		if err != nil {
-			return err
-		}
-		c.reader = reader
-		c.note = "Обновите панель издателя и сравните коды на обоих экранах."
-		return nil
+		return c.connect(ctx, raw)
 	case "get":
 		if c.reader != nil {
 			return c.download(ctx)
@@ -251,15 +318,29 @@ func (c *center) action(r *http.Request) error {
 		return nil
 	case "stop":
 		c.stop()
-		c.note = "Сетевые порты закрыты. Локальные копии доступны до выхода."
+		c.note = "Связь остановлена. Сохранённые загрузки можно открыть после перезапуска."
 		return nil
 	}
 	return errors.New("Действие недоступно. Обновите страницу.")
 }
 
+// RU: Выбранное объявление и файл проходят одинаковое сопряжение.
+// EN: Apply the same pairing checks to a selected beacon and a local file.
+func (c *center) connect(ctx context.Context, raw []byte) error {
+	c.nearby = nil
+	reader, err := enroll(ctx, raw)
+	if err != nil {
+		return err
+	}
+	c.reader = reader
+	c.note = "Обновите панель издателя и сравните коды на обоих экранах."
+	return nil
+}
+
 // RU: Пишем только разрешённые числовые и логические показатели в отдельный файл сеанса.
 // EN: Persist only allowlisted counters and flags to the session report.
 func (c *center) report() error {
+	_, c.diag.PeerRequests, c.diag.GuestReads = c.activity.snapshot()
 	raw, err := json.MarshalIndent(c.diag, "", "  ")
 	if err != nil {
 		return err
@@ -309,6 +390,7 @@ func (c *center) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case c.key + "report":
+		_, c.diag.PeerRequests, c.diag.GuestReads = c.activity.snapshot()
 		w.Header().Set("Content-Disposition", "attachment; filename=FurWolf-diagnostics.json")
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(c.diag)
@@ -325,19 +407,31 @@ func (c *center) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case c.key:
-		v := view{Key: c.key, IP: c.selected, Note: c.note, Networks: interfaces(), Hosting: c.host != nil, Joining: c.reader != nil, Link: c.link, Received: c.diag.Received}
+		v := view{Key: c.key, IP: c.selected, Note: c.note, Networks: interfaces(), Hosting: c.host != nil, Joining: c.reader != nil, Link: c.link, Received: c.diag.Received || c.diag.Restored, Advertising: c.silence != nil}
+		v.Visits, c.diag.PeerRequests, c.diag.GuestReads = c.activity.snapshot()
+		if c.host == nil && c.reader == nil && c.mobile == nil {
+			v.Profiles = savedProfiles(c.folder)
+			v.Nearby = make(map[string]candidate)
+			for id, item := range c.nearby {
+				if time.Now().Before(item.expires) {
+					v.Nearby[id] = item
+				}
+			}
+		}
 		if c.host != nil {
 			h := c.host
 			v.IP = h.invite.IP
 			h.mu.Lock()
 			if h.pending != nil {
 				v.Code = pairCode(h.invite, h.pending)
+				v.Remote = h.remote
 			}
 			v.Approved = h.approved != nil
 			h.mu.Unlock()
 		}
 		if c.reader != nil {
 			v.Code = c.reader.code
+			v.Remote = c.reader.session.Peer.Address.String()
 		}
 		var err error
 		v.Texts, err = texts(c.profile, c.copies)
@@ -362,7 +456,7 @@ func runCenter() error {
 	if err != nil {
 		return err
 	}
-	c := &center{address: ln.Addr().String(), folder: folder, key: secretPath(), selected: "127.0.0.1", diag: diagnostic{Version: "lan-11.6"}}
+	c := &center{address: ln.Addr().String(), folder: folder, key: secretPath(), selected: "127.0.0.1", diag: diagnostic{Version: "lan-11.6.1"}}
 	defer c.stop()
 	server := transport.ReplicaServer(nil, c)
 	server.WriteTimeout = 45 * time.Second
@@ -383,6 +477,7 @@ func runCenter() error {
 		server.Close()
 		c.mu.Lock()
 		c.stop()
+		c.report()
 		c.mu.Unlock()
 		return nil
 	case err := <-done:
