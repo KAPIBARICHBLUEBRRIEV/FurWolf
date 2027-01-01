@@ -175,6 +175,11 @@
 |---|---|
 | `bench/workload.json` | Воспроизводимая нагрузка с популярными и редкими документами |
 | `cmd/furwolf-bench/main.go` | Сбор измерений по режимам и расчёт экономии |
+| `cmd/furwolf-bench/lan.go` | Выбор адреса, выдача приглашения и допуск по коду |
+| `cmd/furwolf-bench/center.go` | Управление сеансом, изолированный гостевой порт и отчёт |
+| `cmd/furwolf-bench/center.html` | Встроенная панель оператора без внешних ресурсов |
+| `cmd/furwolf-bench/lan_test.go` | Проверка цепочки A–B–C и границ доступа |
+| `deploy/windows/Start-center.cmd` | Запуск панели на Windows |
 | `cmd/furwolf-bench/operator.go` | Репетиция A, B, C, остановка и объединение отчётов |
 | `cmd/furwolf-bench/operator_test.go` | Контроль выдачи после отключения, отказов и состава сводки |
 | `deploy/windows/Start-rehearsal.cmd` | Запуск трёх локальных процессов Windows |

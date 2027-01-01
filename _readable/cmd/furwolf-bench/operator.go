@@ -230,14 +230,24 @@ func receive(ctx context.Context, dir, root, from string, r *receipt, client tls
 	if err != nil {
 		return nil, err
 	}
-	if err = trust.SetGrant(root, info.Publisher, "publication", "catalog-v1", false); err != nil {
-		return nil, err
-	}
-	if err = trust.SetGrant(root, info.Observer, trust.Observation, "local", false); err != nil {
-		return nil, err
-	}
 	addr := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), info.Port)
 	session := transport.Session{Local: client, Peer: transport.Peer{Address: addr, Certificate: leaf}}
+	copies, err := fetchEditions(ctx, root, info, session, r)
+	if err != nil {
+		return nil, err
+	}
+	return copies, post(dir, r.Role, "received.json", r.RunID)
+}
+
+// RU: Проверяем подписанные результаты обоих запросов и сохраняем только эталонные редакции.
+// EN: Validate both signed lookups and store only the expected fixture revisions.
+func fetchEditions(ctx context.Context, root string, info contact, session transport.Session, r *receipt) ([]archive.Capture, error) {
+	if err := trust.SetGrant(root, info.Publisher, "publication", "catalog-v1", false); err != nil {
+		return nil, err
+	}
+	if err := trust.SetGrant(root, info.Observer, trust.Observation, "local", false); err != nil {
+		return nil, err
+	}
 	sub := federation.Subscription{Topic: "abc", Source: federation.Source{Publisher: info.Publisher, Session: session}}
 	opts := federation.Options{Topics: []string{"abc"}, Remote: true, Budget: 1 << 20}
 	found := map[string]bool{}
@@ -287,7 +297,7 @@ func receive(ctx context.Context, dir, root, from string, r *receipt, client tls
 			r.Bytes += len(data)
 		}
 	}
-	return copies, post(dir, r.Role, "received.json", r.RunID)
+	return copies, nil
 }
 
 // RU: Каждая роль использует собственные временные ключи и профиль. C ждёт остановки A.
